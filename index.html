@@ -1,0 +1,2239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Readibly - No more losing your place</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&family=Lexend:wght@300..700&family=Source+Serif+4:ital,opsz,wght@0,8..60,300..900;1,8..60,300..900&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+<style>
+:root {
+  --bg: #f5efe4;
+  --surface: #ede4d3;
+  --surface-hover: #e4d8c0;
+  --text: #2b2620;
+  --text-muted: #6b5d4a;
+  --text-dim: #9c8e79;
+  --accent: #9a4e20;
+  --accent-bright: #c84a1a;
+  --border: #d4c9b4;
+  --border-strong: #b8a988;
+  --highlight: #f5d88a;
+  --highlight-soft: #fae8b8;
+  --success: #4a7c59;
+  --body-font: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --ui-font: 'Fraunces', Georgia, serif;
+  --body-size: 18px;
+  --body-line: 1.7;
+  --body-letter: 0.01em;
+  --body-width: 65ch;
+  --body-weight: 400;
+}
+
+[data-theme="light"] { --bg:#fbfaf7;--surface:#f3f0eb;--surface-hover:#e9e5dd;--text:#1a1a1a;--text-muted:#555;--text-dim:#888;--accent:#8b3a0d;--accent-bright:#c84a1a;--border:#e0dbd2;--border-strong:#c9c2b4;--highlight:#ffeaa0;--highlight-soft:#fff4cc; }
+[data-theme="sepia"] { --bg:#ede0c5;--surface:#e3d4b5;--surface-hover:#d8c6a0;--text:#3d2f1f;--text-muted:#6b553a;--text-dim:#968067;--accent:#8b3a0d;--accent-bright:#b84518;--border:#c4b08e;--border-strong:#a89473;--highlight:#e8c870;--highlight-soft:#f0dda0; }
+[data-theme="dark"] { --bg:#1a1714;--surface:#252220;--surface-hover:#332e2a;--text:#e8dfd0;--text-muted:#b0a590;--text-dim:#7a7265;--accent:#e8a558;--accent-bright:#ff9944;--border:#3a342e;--border-strong:#4f4740;--highlight:#5a4a1a;--highlight-soft:#3a3020; }
+[data-theme="contrast"] { --bg:#000;--surface:#111;--surface-hover:#222;--text:#fff;--text-muted:#ccc;--text-dim:#999;--accent:#ffcc00;--accent-bright:#ffdd33;--border:#444;--border-strong:#666;--highlight:#ffcc00;--highlight-soft:#665500; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body { font-family: var(--body-font); background: var(--bg); color: var(--text); transition: background-color 0.3s ease, color 0.3s ease; -webkit-font-smoothing: antialiased; }
+
+.app { display: grid; grid-template-columns: 280px 1fr 320px; grid-template-rows: auto 1fr; height: 100vh; }
+.header { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 14px 28px; border-bottom: 1px solid var(--border); background: var(--surface); z-index: 10; }
+.brand { font-family: var(--ui-font); font-weight: 500; font-size: 24px; letter-spacing: -0.02em; font-variation-settings: "opsz" 40; color: var(--text); display: flex; align-items: baseline; gap: 12px; }
+.brand span { font-family: var(--body-font); font-size: 12px; font-weight: 400; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-dim); }
+.header-actions { display: flex; gap: 8px; align-items: center; }
+.sidebar { background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; padding: 20px 0; display: flex; flex-direction: column; }
+.settings-panel { background: var(--surface); border-left: 1px solid var(--border); overflow-y: auto; padding: 20px 24px; }
+.main { overflow-y: auto; position: relative; background: var(--bg); }
+
+.sidebar-title { padding: 0 24px 12px; font-family: var(--ui-font); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); font-weight: 500; }
+.section-list { list-style: none; padding: 0 12px; }
+.section-item { padding: 10px 14px; border-radius: 6px; cursor: pointer; margin-bottom: 2px; display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.4; color: var(--text); transition: background 0.15s ease; border-left: 3px solid transparent; }
+.section-item:hover { background: var(--surface-hover); }
+.section-item.active { background: var(--surface-hover); border-left-color: var(--accent); font-weight: 500; }
+.section-item.read { color: var(--text-muted); }
+.section-item.read::before { content: "✓"; color: var(--success); font-weight: 700; margin-right: 4px; }
+.section-item.core { font-weight: 500; }
+.section-num { color: var(--text-dim); font-variant-numeric: tabular-nums; font-size: 12px; margin-top: 1px; }
+.sidebar-actions { padding: 16px 20px 0; margin-top: 16px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+
+.btn { font-family: var(--body-font); font-size: 14px; padding: 8px 14px; background: transparent; color: var(--text); border: 1px solid var(--border-strong); border-radius: 6px; cursor: pointer; transition: all 0.15s ease; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.btn:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--text-muted); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn.primary { background: var(--accent); color: white; border-color: var(--accent); }
+.btn.primary:hover:not(:disabled) { background: var(--accent-bright); border-color: var(--accent-bright); }
+.btn.small { font-size: 12px; padding: 6px 10px; }
+.btn.ghost { border-color: transparent; }
+.btn.ghost:hover:not(:disabled) { background: var(--surface-hover); }
+.btn.full { width: 100%; justify-content: center; }
+
+.reader { max-width: calc(var(--body-width) + 120px); margin: 0 auto; padding: 48px 60px 200px; }
+.paper-title { font-family: var(--ui-font); font-size: clamp(24px, 3vw, 34px); font-weight: 500; line-height: 1.2; letter-spacing: -0.02em; margin-bottom: 8px; font-variation-settings: "opsz" 60; }
+.paper-meta { font-size: 14px; color: var(--text-muted); margin-bottom: 40px; padding-bottom: 24px; border-bottom: 1px solid var(--border); font-style: italic; }
+.section { margin-bottom: 40px; scroll-margin-top: 20px; }
+.section-heading { font-family: var(--ui-font); font-size: 22px; font-weight: 500; letter-spacing: -0.01em; margin-bottom: 16px; color: var(--text); font-variation-settings: "opsz" 30; display: flex; align-items: baseline; gap: 10px; }
+.section-heading .num { color: var(--text-dim); font-variant-numeric: tabular-nums; font-size: 17px; }
+.paragraph { font-size: var(--body-size); line-height: var(--body-line); letter-spacing: var(--body-letter); font-weight: var(--body-weight); margin-bottom: 18px; color: var(--text); max-width: var(--body-width); transition: opacity 0.2s ease; }
+.sentence { transition: background 0.15s ease, color 0.2s ease; padding: 1px 3px; margin: 0 -3px; border-radius: 3px; cursor: pointer; }
+.sentence:hover:not(.speaking) { background: var(--highlight-soft); }
+.sentence.speaking { background: var(--highlight); color: var(--text); box-shadow: 0 0 0 3px var(--highlight); }
+
+.focus-mode .paragraph { opacity: 0.25; pointer-events: none; }
+.focus-mode .paragraph.current { opacity: 1; pointer-events: auto; }
+.skeleton-mode .section:not(.core) { display: none; }
+.dim-mode .sentence:not(.speaking) { opacity: 0.5; }
+.bionic b { font-weight: 700; }
+
+.upload-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 70vh; padding: 40px; text-align: center; }
+.upload-title { font-family: var(--ui-font); font-size: 42px; font-weight: 400; letter-spacing: -0.02em; margin-bottom: 12px; font-variation-settings: "opsz" 80; }
+.upload-sub { font-size: 17px; color: var(--text-muted); max-width: 520px; line-height: 1.6; margin-bottom: 40px; }
+.dropzone { width: 100%; max-width: 480px; padding: 48px 32px; border: 2px dashed var(--border-strong); border-radius: 12px; background: var(--surface); cursor: pointer; transition: all 0.2s ease; margin-bottom: 24px; }
+.dropzone:hover, .dropzone.drag { border-color: var(--accent); background: var(--surface-hover); transform: translateY(-2px); }
+.dropzone-icon { font-size: 36px; margin-bottom: 12px; opacity: 0.6; }
+.dropzone-text { font-size: 16px; color: var(--text); margin-bottom: 4px; }
+.dropzone-sub { font-size: 13px; color: var(--text-dim); }
+
+.settings-group { margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+.settings-group:last-child { border-bottom: none; }
+.settings-title { font-family: var(--ui-font); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); font-weight: 500; margin-bottom: 12px; }
+.setting-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 12px; }
+.setting-label { font-size: 14px; color: var(--text); }
+.setting-value { font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; min-width: 40px; text-align: right; }
+.slider { flex: 1; -webkit-appearance: none; height: 4px; background: var(--border-strong); border-radius: 2px; outline: none; }
+.slider::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); cursor: pointer; border: 2px solid var(--bg); }
+.slider::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--accent); cursor: pointer; border: 2px solid var(--bg); }
+.select { font-family: var(--body-font); font-size: 13px; padding: 6px 10px; background: var(--bg); color: var(--text); border: 1px solid var(--border-strong); border-radius: 5px; cursor: pointer; min-width: 130px; }
+.toggle { position: relative; width: 36px; height: 20px; background: var(--border-strong); border-radius: 10px; cursor: pointer; transition: background 0.2s ease; flex-shrink: 0; }
+.toggle.on { background: var(--accent); }
+.toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; background: white; border-radius: 50%; transition: left 0.2s ease; }
+.toggle.on::after { left: 18px; }
+.theme-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.theme-swatch { aspect-ratio: 1; border-radius: 6px; border: 2px solid var(--border); cursor: pointer; position: relative; transition: transform 0.15s ease, border-color 0.15s ease; }
+.theme-swatch:hover { transform: scale(1.05); }
+.theme-swatch.active { border-color: var(--accent); }
+
+.tts-bar { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 30px; padding: 8px 20px; display: flex; align-items: center; gap: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.15); z-index: 100; font-size: 14px; }
+.tts-btn { width: 40px; height: 40px; border-radius: 50%; border: none; background: var(--accent); color: white; cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center; transition: background 0.15s ease; }
+.tts-btn:hover:not(:disabled) { background: var(--accent-bright); }
+.tts-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.tts-btn.secondary { background: transparent; color: var(--text); width: 32px; height: 32px; font-size: 16px; }
+.tts-btn.secondary:hover:not(:disabled) { background: var(--surface-hover); }
+.tts-info { font-size: 13px; color: var(--text-muted); min-width: 120px; }
+.tts-speed { font-size: 12px; padding: 4px 8px; background: var(--bg); border: 1px solid var(--border-strong); border-radius: 4px; color: var(--text); }
+
+.recall-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 200; padding: 20px; }
+.recall-box { background: var(--bg); border-radius: 12px; padding: 32px; max-width: 520px; width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+.recall-title { font-family: var(--ui-font); font-size: 22px; font-weight: 500; margin-bottom: 8px; }
+.recall-sub { font-size: 14px; color: var(--text-muted); margin-bottom: 20px; line-height: 1.5; }
+.recall-input { width: 100%; min-height: 100px; padding: 14px; border: 1px solid var(--border-strong); border-radius: 8px; font-family: var(--body-font); font-size: 15px; line-height: 1.5; background: var(--surface); color: var(--text); resize: vertical; margin-bottom: 16px; }
+.recall-input:focus { outline: none; border-color: var(--accent); }
+.recall-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.recall-skip { font-size: 13px; color: var(--text-muted); background: none; border: none; cursor: pointer; text-decoration: underline; }
+
+.loading { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60vh; gap: 20px; }
+.loading-spinner { width: 40px; height: 40px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { font-size: 15px; color: var(--text-muted); }
+
+.progress { position: fixed; top: 0; left: 0; right: 0; height: 2px; background: transparent; z-index: 50; }
+.progress-bar { height: 100%; background: var(--accent); width: 0; transition: width 0.3s ease; }
+.file-input { display: none; }
+
+.panel-tabs { display: flex; border-bottom: 1px solid var(--border); margin: -20px -24px 20px; }
+.panel-tab { flex: 1; padding: 14px 12px; background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--text-muted); font-family: var(--ui-font); font-size: 14px; font-weight: 500; letter-spacing: 0.01em; cursor: pointer; transition: all 0.15s ease; font-variation-settings: "opsz" 20; }
+.panel-tab:hover { color: var(--text); background: var(--surface-hover); }
+.panel-tab.active { color: var(--text); border-bottom-color: var(--accent); }
+.panel-view.hidden { display: none; }
+
+.notes-actions { display: flex; flex-direction: column; gap: 6px; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+.notes-list { display: flex; flex-direction: column; gap: 10px; }
+.note-item { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; background: var(--bg); cursor: pointer; transition: border-color 0.15s ease, transform 0.1s ease; }
+.note-item:hover { border-color: var(--accent); transform: translateY(-1px); }
+.note-item.empty { border-style: dashed; background: transparent; border-color: var(--border-strong); }
+.note-section-name { font-family: var(--ui-font); font-weight: 500; font-size: 13px; color: var(--text); margin-bottom: 6px; display: flex; align-items: baseline; gap: 6px; font-variation-settings: "opsz" 14; }
+.note-section-name .num { color: var(--text-dim); font-size: 11px; font-variant-numeric: tabular-nums; font-family: var(--body-font); }
+.note-text { font-size: 13px; line-height: 1.55; color: var(--text); white-space: pre-wrap; overflow-wrap: break-word; }
+.note-text.placeholder { color: var(--text-dim); font-style: italic; font-size: 12px; }
+.notes-footer { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-dim); line-height: 1.5; }
+.notes-empty { padding: 20px 0; font-size: 13px; color: var(--text-dim); font-style: italic; text-align: center; }
+
+.save-toast { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); background: var(--success); color: white; padding: 8px 18px; border-radius: 20px; font-size: 13px; font-weight: 500; z-index: 150; opacity: 0; transition: opacity 0.25s ease, transform 0.25s ease; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+.save-toast.show { opacity: 1; transform: translateX(-50%) translateY(-8px); }
+
+/* ====== LIBRARY ====== */
+.library-screen { max-width: 880px; margin: 0 auto; padding: 48px 40px 80px; }
+.library-header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 24px; gap: 20px; flex-wrap: wrap; }
+.library-title { font-family: var(--ui-font); font-size: 32px; font-weight: 500; letter-spacing: -0.02em; font-variation-settings: "opsz" 60; }
+.library-search { flex: 1; min-width: 200px; max-width: 320px; padding: 8px 14px; border: 1px solid var(--border-strong); border-radius: 6px; font-family: var(--body-font); font-size: 14px; background: var(--surface); color: var(--text); }
+.library-search:focus { outline: none; border-color: var(--accent); }
+.library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.paper-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px 16px; cursor: pointer; transition: all 0.15s ease; display: flex; flex-direction: column; gap: 10px; position: relative; min-height: 160px; }
+.paper-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,0.06); }
+.paper-card-title { font-family: var(--ui-font); font-size: 15px; font-weight: 500; line-height: 1.35; color: var(--text); font-variation-settings: "opsz" 18; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.paper-card-meta { font-size: 12px; color: var(--text-dim); display: flex; gap: 12px; align-items: center; }
+.paper-card-meta .dot { width: 3px; height: 3px; background: var(--text-dim); border-radius: 50%; }
+.paper-card-progress { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; margin-top: auto; }
+.paper-card-progress > div { height: 100%; background: var(--accent); }
+.paper-card-note-preview { font-size: 12px; color: var(--text-muted); line-height: 1.45; font-style: italic; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; border-left: 2px solid var(--border-strong); padding-left: 8px; }
+.paper-card.notes-only { background: var(--bg); border-style: dashed; }
+.paper-card.notes-only .paper-card-title { color: var(--text-muted); }
+.paper-card-delete { position: absolute; top: 10px; right: 10px; width: 24px; height: 24px; border-radius: 50%; border: none; background: transparent; color: var(--text-dim); cursor: pointer; opacity: 0; transition: opacity 0.15s ease, background 0.15s ease; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+.paper-card:hover .paper-card-delete { opacity: 1; }
+.paper-card-delete:hover { background: var(--surface-hover); color: var(--text); }
+.library-empty { text-align: center; padding: 60px 20px; color: var(--text-dim); font-size: 14px; font-style: italic; }
+.library-dropzone { margin-bottom: 32px; padding: 24px; border: 2px dashed var(--border-strong); border-radius: 10px; background: var(--surface); cursor: pointer; transition: all 0.2s ease; text-align: center; }
+.library-dropzone:hover, .library-dropzone.drag { border-color: var(--accent); background: var(--surface-hover); }
+.library-dropzone-text { font-size: 14px; color: var(--text); }
+.library-dropzone-sub { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+
+/* ====== SYNC ====== */
+.sync-status {
+  font-size: 12px; color: var(--text-muted); margin-bottom: 12px;
+  padding: 6px 10px; background: var(--bg); border-radius: 5px;
+  border: 1px solid var(--border); display: flex; align-items: center; gap: 8px;
+}
+.sync-status::before {
+  content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--text-dim);
+  flex-shrink: 0;
+}
+.sync-status.connected::before { background: var(--success); }
+.sync-status.syncing::before { background: var(--accent); animation: pulse 1s ease-in-out infinite; }
+.sync-status.error::before { background: var(--accent-bright); }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+.sync-buttons { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.sync-help { font-size: 11px; color: var(--text-dim); line-height: 1.5; }
+
+@media (max-width: 960px) {
+  .app { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; }
+  .sidebar, .settings-panel { display: none; }
+  .sidebar.open, .settings-panel.open { display: block; position: fixed; top: 60px; bottom: 0; width: 90%; max-width: 320px; z-index: 50; box-shadow: 0 0 40px rgba(0,0,0,0.2); }
+  .sidebar.open { left: 0; }
+  .settings-panel.open { right: 0; }
+  .reader { padding: 24px 20px 160px; }
+}
+
+kbd { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 11px; padding: 1px 5px; background: var(--surface-hover); border: 1px solid var(--border-strong); border-radius: 3px; color: var(--text-muted); }
+.hint { font-size: 12px; color: var(--text-dim); margin-top: 8px; }
+</style>
+</head>
+<body data-theme="paper">
+
+<div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+
+<div class="app">
+  <header class="header">
+    <div class="brand">Readibly <span> No more losing your place</span></div>
+    <div class="header-actions">
+      <button class="btn small ghost" id="btnLibrary" title="Your library">📚 Library</button>
+      <button class="btn small" id="btnOpen">Open PDF</button>
+    </div>
+  </header>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-title">Structure</div>
+    <ul class="section-list" id="sectionList">
+      <li class="section-item" style="color: var(--text-dim); cursor: default; font-style: italic;">No paper loaded</li>
+    </ul>
+    <div class="sidebar-actions">
+      <button class="btn full small" id="btnSkeleton" disabled>Skeleton only</button>
+      <button class="btn full small" id="btnFocus" disabled>Focus mode</button>
+      <button class="btn full small" id="btnFull" disabled>Full view</button>
+      <div class="hint"><kbd>J</kbd>/<kbd>K</kbd> paragraph · <kbd>Space</kbd> play · <kbd>R</kbd> recall</div>
+    </div>
+  </aside>
+
+  <main class="main" id="main">
+    <div class="upload-screen" id="uploadScreen">
+      <h1 class="upload-title">Read differently.</h1>
+      <p class="upload-sub">Readibly breaks PDFs into its structure, gives you visual and audio controls that actually help, and prompts recall so what you read sticks. Built for brains that find standard reading exhausting.</p>
+      <div class="dropzone" id="dropzone">
+        <div class="dropzone-icon">📄</div>
+        <div class="dropzone-text">Drop a PDF here or click to upload</div>
+        <div class="dropzone-sub">Your file never leaves this browser</div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="settings-panel" id="settings">
+    <div class="panel-tabs">
+      <button class="panel-tab active" data-tab="settings">Settings</button>
+      <button class="panel-tab" data-tab="notes">Notes</button>
+    </div>
+
+    <div class="panel-view" id="settingsView">
+      <div class="settings-group">
+        <div class="settings-title">Theme</div>
+        <div class="theme-grid" id="themeGrid">
+          <div class="theme-swatch active" data-theme="paper" style="background: linear-gradient(135deg, #f5efe4 50%, #2b2620 50%);" title="Paper"></div>
+          <div class="theme-swatch" data-theme="light" style="background: linear-gradient(135deg, #fbfaf7 50%, #1a1a1a 50%);" title="Light"></div>
+          <div class="theme-swatch" data-theme="sepia" style="background: linear-gradient(135deg, #ede0c5 50%, #3d2f1f 50%);" title="Sepia"></div>
+          <div class="theme-swatch" data-theme="dark" style="background: linear-gradient(135deg, #1a1714 50%, #e8dfd0 50%);" title="Dark"></div>
+          <div class="theme-swatch" data-theme="contrast" style="background: linear-gradient(135deg, #000 50%, #fff 50%);" title="High contrast"></div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-title">Typography</div>
+        <div class="setting-row"><span class="setting-label">Font</span>
+          <select class="select" id="fontSelect">
+            <option value="atkinson">Atkinson Hyperlegible</option>
+            <option value="lexend">Lexend</option>
+            <option value="serif">Source Serif</option>
+            <option value="sans">IBM Plex Sans</option>
+            <option value="system">System</option>
+          </select>
+        </div>
+        <div class="setting-row"><span class="setting-label">Size</span><input type="range" class="slider" id="sizeSlider" min="14" max="24" value="18"><span class="setting-value" id="sizeValue">18</span></div>
+        <div class="setting-row"><span class="setting-label">Line spacing</span><input type="range" class="slider" id="lineSlider" min="1.3" max="2.2" step="0.1" value="1.7"><span class="setting-value" id="lineValue">1.7</span></div>
+        <div class="setting-row"><span class="setting-label">Letter spacing</span><input type="range" class="slider" id="letterSlider" min="0" max="0.08" step="0.01" value="0.01"><span class="setting-value" id="letterValue">0.01</span></div>
+        <div class="setting-row"><span class="setting-label">Column width</span><input type="range" class="slider" id="widthSlider" min="45" max="85" value="65"><span class="setting-value" id="widthValue">65</span></div>
+        <div class="setting-row"><span class="setting-label">Weight</span><input type="range" class="slider" id="weightSlider" min="300" max="700" step="100" value="400"><span class="setting-value" id="weightValue">400</span></div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-title">Reading aids</div>
+        <div class="setting-row"><span class="setting-label">Bionic reading</span><div class="toggle" id="bionicToggle"></div></div>
+        <div class="setting-row"><span class="setting-label">Dim non-current sentence</span><div class="toggle" id="dimToggle"></div></div>
+        <div class="setting-row"><span class="setting-label">Skip citations in audio</span><div class="toggle on" id="skipCiteToggle"></div></div>
+        <div class="setting-row"><span class="setting-label">Recall prompts</span><div class="toggle on" id="recallToggle"></div></div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-title">Voice</div>
+        <div class="setting-row"><span class="setting-label">Voice</span><select class="select" id="voiceSelect"><option>Loading…</option></select></div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-title">Sync &amp; backup</div>
+        <div id="syncStatus" class="sync-status">Not connected</div>
+        <div class="sync-buttons">
+          <button class="btn small full" id="btnConnectFolder" title="Auto-sync to a folder on your device">📁 Connect folder</button>
+          <button class="btn small full ghost" id="btnDisconnectFolder" style="display: none;">Disconnect folder</button>
+          <button class="btn small full ghost" id="btnDebugLibrary" title="Show library contents for debugging">🔍 Inspect library</button>
+        </div>
+        <div class="sync-help">
+          Connect a folder on your device — ideally one inside iCloud, OneDrive, Google Drive, or Dropbox — and your notes <em>and PDFs</em> auto-sync there. Open the same folder on another device to keep everything in step. Works in Chrome and Edge.
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-view hidden" id="notesView">
+      <div class="notes-actions">
+        <button class="btn small full" id="exportNotes">↓  Export as Markdown</button>
+        <button class="btn small full ghost" id="copyNotes">⧉  Copy all to clipboard</button>
+      </div>
+      <div id="notesList" class="notes-list"></div>
+      <div class="notes-footer">Notes save to this browser automatically. To sync across devices, see Settings → Sync &amp; backup.</div>
+    </div>
+  </aside>
+</div>
+
+<input type="file" id="fileInput" class="file-input" accept=".pdf,application/pdf">
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+const State = {
+  paper: null, paperId: null, currentSection: 0, currentParagraph: 0, mode: 'full',
+  readSections: new Set(), speaking: false, sentences: [], currentSentence: -1,
+  voice: null, speed: 1, sectionEnterTime: 0, lastPlayedSection: -1, recallOpen: false,
+  settings: { font: 'atkinson', theme: 'paper', bionic: false, dim: false, skipCite: true, recall: true }
+};
+
+const FONTS = {
+  atkinson: "'Atkinson Hyperlegible', system-ui, sans-serif",
+  lexend: "'Lexend', system-ui, sans-serif",
+  serif: "'Source Serif 4', Georgia, serif",
+  sans: "'IBM Plex Sans', system-ui, sans-serif",
+  system: "system-ui, -apple-system, sans-serif"
+};
+
+// ============================================================
+// PDF PARSING
+// ============================================================
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+function normalizePdfTextItem(str) {
+  return str
+    .replace(/\u00A0/g, ' ')
+    .replace(/\uFB00/g, 'ff').replace(/\uFB01/g, 'fi').replace(/\uFB02/g, 'fl')
+    .replace(/\uFB03/g, 'ffi').replace(/\uFB04/g, 'ffl')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// Split a single visual row into column chunks based on wide horizontal gaps.
+// A gap wider than ~5% of page width between adjacent items likely indicates
+// a column break (common in 2-column journal layouts).
+
+function splitRowIntoColumns(row, pageWidth) {
+  if (row.length <= 1) return [row];
+
+  const chunks = [];
+  let current = [row[0]];
+
+  for (let i = 1; i < row.length; i++) {
+    const prev = row[i - 1];
+    const cur = row[i];
+
+    const prevRight = prev.x + (prev.width || 0);
+    const gap = cur.x - prevRight;
+
+    // Big gap = new column / sidebar / separate text block
+    if (gap > pageWidth * 0.035) {
+      chunks.push(current);
+      current = [cur];
+    } else {
+      current.push(cur);
+    }
+  }
+
+  chunks.push(current);
+  return chunks;
+}
+
+// Join text items within a row-chunk into a single string.
+// Uses the horizontal gap between adjacent items to decide whether to insert
+// a space: if the gap is smaller than ~30% of character height (i.e. less
+// than a typical space-advance), the items are glyph-adjacent and belong to
+// the same word. This prevents PDFs that split words across text items
+// (common with kerning adjustments and font subsetting) from coming out
+// as "inform ation" instead of "information".
+function joinPdfTextItems(chunk) {
+  if (!chunk.length) return '';
+  let result = chunk[0].str;
+  for (let i = 1; i < chunk.length; i++) {
+    const prev = chunk[i - 1];
+    const cur = chunk[i];
+    const prevRight = prev.x + (prev.width || 0);
+    const gap = cur.x - prevRight;
+    // A space-width is roughly 25–30% of font height in most typefaces.
+    // Below that threshold, treat the items as part of the same word.
+    const threshold = Math.max(0.5, (prev.height || 10) * 0.3);
+    const prevEndsSpace = /\s$/.test(result);
+    const curStartsSpace = /^\s/.test(cur.str);
+
+    if (gap < threshold) {
+      result += cur.str;
+    } else if (prevEndsSpace || curStartsSpace) {
+      result += cur.str;
+    } else {
+      result += ' ' + cur.str;
+    }
+  }
+  return collapseLetterSpacing(result.replace(/\s+/g, ' ').trim());
+}
+
+// Collapse letter-spaced text back into words. Older academic typesetting
+// (especially British linguistics, mid-century technical journals) used
+// letter-spacing for emphasis instead of italics — so "common" might appear
+// as "c o m m o n" in the PDF. Author names are often letter-spaced too.
+// The gap-based join can't fix this because the inter-letter gap is as
+// large as a normal word-space. We detect sequences of 3+ single letters
+// separated by single spaces and collapse them.
+//
+// Two refinements:
+//   1. Negative lookahead `(?!\.)` prevents greedy matching from swallowing
+//      an initial followed by a period, so "K e n n e t h W. C h u r c h"
+//      collapses correctly to "Kenneth W. Church" rather than "KennethW."
+//   2. After collapsing, re-split at capital letters that follow lowercase,
+//      so any over-collapse like "KennethW" gets fixed to "Kenneth W".
+function collapseLetterSpacing(text) {
+  return text.replace(
+    /\b[A-Za-z](?: [A-Za-z]){2,}\b(?!\.)/g,
+    match => {
+      const collapsed = match.replace(/ /g, '');
+      return collapsed.replace(/([a-z])([A-Z])/g, '$1 $2');
+    }
+  );
+}
+
+// Recognise journal masthead / front-matter furniture lines that otherwise
+// pollute the reading flow (Frontiers-style sidebars, review metadata, etc.).
+function isReviewOrFurnitureLine(text) {
+  const t = text.trim();
+  const patterns = [
+    /^frontiers in /i,
+    /^edited by\b/i, /^reviewed by\b/i,
+    /^specialty section\b/i,
+    /^\*?\s*correspondence\b/i,
+    /^received:\s*\d/i, /^accepted:\s*\d/i, /^published:\s*\d/i,
+    /^citation:\s+/i,
+    /^copyright[\s©]/i, /^©\s*\d/,
+    /^this is an open[- ]access article/i,
+    /^doi:\s*10\./i, /^https?:\/\//i,
+    /^issn\s*\d/i,
+    /^volume\s+\d+\s*\|\s*article/i,
+    /^article\s+\d+\s*\|/i,
+    /^\|\s*www\./i,
+    /^keywords:\s*/i,
+    /^author note/i, /^author contributions\b/i,
+    /^funding\b/i, /^conflict of interest\b/i,
+    /^\d+\s+of\s+\d+$/, // "3 of 17"
+  ];
+  return patterns.some(p => p.test(t));
+}
+
+// For 2-column papers, return lines in proper reading order:
+// all of left column top-to-bottom, then all of right column top-to-bottom.
+// For single-column pages this passes through unchanged.
+
+function keepMainReadingColumn(pageLines, pageWidth) {
+  if (!pageLines.length) return pageLines;
+
+  const bodyLines = pageLines.filter(l =>
+    l.text.length > 35 &&
+    l.width > pageWidth * 0.28
+  );
+
+  if (!bodyLines.length) return pageLines;
+
+  const bodyLeft = bodyLines
+    .map(l => l.xMin)
+    .sort((a, b) => a - b)[Math.floor(bodyLines.length / 2)];
+
+  return pageLines
+    .filter(l => {
+      const isLeftSidebar = l.xMax < bodyLeft - 10 && l.width < pageWidth * 0.28;
+      return !isLeftSidebar;
+    })
+    .sort((a, b) => b.y - a.y || a.xMin - b.xMin);
+}
+
+// On page 1, strip a narrow left sidebar (typical of Frontiers, PLOS, and
+// similar journals) that contains editor info, reviewer info, correspondence,
+// dates, and citation metadata. Detection is purely geometric: find lines
+// that are (a) narrow and contained in the leftmost ~30% of the page, AND
+// (b) start further left than the body text's own left margin, AND (c) span
+// a non-trivial vertical range. Content-based detection is unreliable
+// because sidebar items include arbitrary names and institutions that
+// don't match any fixed pattern.
+function removeFrontMatterSidebar(pageLines, pageWidth, pageNum) {
+  if (pageNum !== 1 || pageLines.length < 5) return pageLines;
+  const sidebarRight = pageWidth * 0.3;
+
+  // Establish where the body column starts by looking at lines that extend
+  // beyond the sidebar zone. Their minimum xMin is the body's left margin.
+  const bodyLines = pageLines.filter(l => l.xMax >= sidebarRight);
+  if (bodyLines.length < 5) return pageLines;
+  const bodyLeftEdge = Math.min(...bodyLines.map(l => l.xMin));
+
+  // Sidebar candidates must be narrow AND start noticeably further left
+  // than the body margin. This distinguishes a true sidebar from a short
+  // end-of-paragraph line on a single-column page (which starts at the
+  // body margin, not to the left of it).
+  const candidates = pageLines.filter(l =>
+    l.xMax < sidebarRight && l.xMin < bodyLeftEdge - 5
+  );
+  if (candidates.length < 3) return pageLines;
+
+  // Must span a non-trivial vertical range. A small cluster of narrow lines
+  // in one spot is more likely a caption or figure legend than a sidebar.
+  const ys = candidates.map(l => l.y);
+  const yRange = Math.max(...ys) - Math.min(...ys);
+  if (yRange < 100) return pageLines;
+
+  const toRemove = new Set(candidates);
+  return pageLines.filter(l => !toRemove.has(l));
+}
+
+// Detect and remove headers/footers that repeat across many pages
+// (running titles, page-number patterns, journal names at top of each page).
+function removeRepeatedPageFurniture(lines) {
+  if (lines.length < 20) return lines;
+  const pageCount = new Set(lines.map(l => l.page)).size;
+  if (pageCount < 3) return lines;
+  const counts = new Map();
+  for (const line of lines) {
+    if (line.text.length > 90) continue;
+    const key = line.text.trim();
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  const repeated = new Set();
+  for (const [text, count] of counts) {
+    if (count >= 3 && count >= pageCount * 0.4) repeated.add(text);
+  }
+  return lines.filter(l => !repeated.has(l.text.trim()));
+}
+
+async function parsePDFFromBuffer(buffer) {
+  const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+  const fingerprint = pdf.fingerprints?.[0] || '';
+  const lines = [];
+
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const page = await pdf.getPage(p);
+    const viewport = page.getViewport({ scale: 1 });
+    const pageHeight = viewport.height;
+    const pageWidth = viewport.width;
+    const content = await page.getTextContent();
+
+    const items = content.items
+      .filter(it => it.str)
+      .map(it => ({
+        str: normalizePdfTextItem(it.str),
+        x: it.transform[4],
+        y: it.transform[5],
+        width: it.width || 0,
+        height: it.height || 10
+      }))
+      .filter(it => it.str.length > 0 && it.y <= pageHeight * 0.92 && it.y >= pageHeight * 0.07);
+
+    const lineMap = new Map();
+    for (const it of items) {
+      const yKey = Math.round(it.y / 2) * 2;
+      if (!lineMap.has(yKey)) lineMap.set(yKey, []);
+      lineMap.get(yKey).push(it);
+    }
+
+    let pageLines = [];
+    for (const y of [...lineMap.keys()].sort((a, b) => b - a)) {
+      const row = lineMap.get(y).sort((a, b) => a.x - b.x);
+      const chunks = splitRowIntoColumns(row, pageWidth);
+      for (const chunk of chunks) {
+        const text = joinPdfTextItems(chunk);
+        if (!text || text.length < 4) continue;
+        if (/^\d+$/.test(text)) continue;
+        if (isReviewOrFurnitureLine(text)) continue;
+        const xMin = Math.min(...chunk.map(i => i.x));
+        const xMax = Math.max(...chunk.map(i => i.x + (i.width || 0)));
+        const avgHeight = chunk.reduce((sum, i) => sum + i.height, 0) / chunk.length;
+        pageLines.push({ text, height: avgHeight, page: p, y, xMin, xMax, width: xMax - xMin });
+      }
+    }
+
+    pageLines = keepMainReadingColumn(pageLines, pageWidth);
+    pageLines = removeFrontMatterSidebar(pageLines, pageWidth, p);
+    lines.push(...pageLines);
+  }
+
+  return { lines: removeRepeatedPageFurniture(lines), fingerprint };
+}
+
+async function parsePDF(file) {
+  const buffer = await file.arrayBuffer();
+  return await parsePDFFromBuffer(buffer);
+}
+
+// ============================================================
+// STRUCTURE DETECTION
+// ============================================================
+const HEADING_KEYWORDS = [
+  'abstract', 'introduction', 'background', 'related work', 'literature review',
+  'method', 'methods', 'methodology', 'materials and methods',
+  'results', 'findings', 'analysis', 'data', 'experiment', 'experiments',
+  'discussion', 'general discussion',
+  'conclusion', 'conclusions', 'concluding remarks', 'summary',
+  'references', 'bibliography', 'works cited',
+  'acknowledgements', 'acknowledgments', 'acknowledgement',
+  'appendix', 'appendices', 'notes', 'funding', 'declarations',
+  'keywords', 'author contributions'
+];
+
+const CORE_SECTIONS = new Set([
+  'abstract', 'introduction', 'conclusion', 'conclusions',
+  'discussion', 'summary', 'concluding remarks', 'general discussion'
+]);
+
+function isHeading(line, medianHeight) {
+  const text = line.text.trim();
+  if (!text || text.length > 120) return null;
+  const lower = text.toLowerCase().replace(/[.:;]$/, '').trim();
+
+  const numMatch = text.match(/^(\d+(?:\.\d+)*\.?)\s+(.{2,80})$/);
+  if (numMatch) {
+    const body = numMatch[2].toLowerCase().trim();
+    if (!body.match(/[.!?]$/) && body.split(' ').length <= 10) {
+      return { num: numMatch[1].replace(/\.$/, ''), heading: numMatch[2].trim() };
+    }
+  }
+  for (const kw of HEADING_KEYWORDS) {
+    if (lower === kw || lower === kw + 's') return { num: '', heading: text.replace(/[:.]$/, '') };
+  }
+  if (text === text.toUpperCase() && text.length >= 3 && text.length < 60 && !text.match(/\d{4}/)) {
+    const words = text.split(/\s+/);
+    if (words.length <= 8 && words.every(w => w.length >= 2 || w.match(/^[A-Z0-9]/))) {
+      return { num: '', heading: text };
+    }
+  }
+  if (medianHeight && line.height > medianHeight * 1.2 && text.length < 80 &&
+      !text.match(/[.!?]$/) && !text.match(/\(.*\d{4}.*\)/)) {
+    return { num: '', heading: text };
+  }
+  return null;
+}
+
+function detectStructure(lines) {
+  if (!lines.length) return { title: 'Untitled paper', sections: [] };
+
+  const heights = lines.map(l => l.height).sort((a, b) => a - b);
+  const medianHeight = heights[Math.floor(heights.length / 2)];
+
+  let title = 'Untitled paper';
+  for (let i = 0; i < Math.min(8, lines.length); i++) {
+    if (lines[i].height > medianHeight * 1.3 && lines[i].text.length > 10 && lines[i].text.length < 250) {
+      title = lines[i].text;
+      break;
+    }
+  }
+  if (title === 'Untitled paper' && lines[0]) title = lines[0].text.slice(0, 200);
+
+  const sections = [];
+  let current = { id: 's0', num: '', heading: 'Opening', paragraphs: [], core: false, raw: [] };
+
+  for (const line of lines) {
+    const h = isHeading(line, medianHeight);
+    if (h) {
+      if (current.raw.length) {
+        current.paragraphs = rawToParagraphs(current.raw);
+        if (current.paragraphs.length) sections.push(current);
+      }
+      const lower = h.heading.toLowerCase().replace(/[.:;]$/, '').trim();
+      const isCore = CORE_SECTIONS.has(lower) || [...CORE_SECTIONS].some(k => lower.includes(k));
+      current = { id: 's' + sections.length, num: h.num, heading: h.heading, paragraphs: [], raw: [], core: isCore };
+    } else {
+      current.raw.push(line.text);
+    }
+  }
+  if (current.raw.length) {
+    current.paragraphs = rawToParagraphs(current.raw);
+    if (current.paragraphs.length) sections.push(current);
+  }
+
+  const refIdx = sections.findIndex(s => /^(references|bibliography|works cited)$/i.test(s.heading.trim()));
+  if (refIdx > 0) sections.splice(refIdx);
+  sections.forEach((s, i) => s.id = 's' + i);
+  return { title, sections };
+}
+
+function isLikelyFootnoteLine(line) {
+  return (
+    /^\d+\s+[A-Z]/.test(line) || /^[*†‡]\s+/.test(line) ||
+    /^https?:\/\//i.test(line) || /^doi:/i.test(line) ||
+    /^correspondence/i.test(line) || /^received:/i.test(line) ||
+    /^accepted:/i.test(line) || /^published:/i.test(line) ||
+    /^copyright/i.test(line) || /^©/.test(line) ||
+    /^author note/i.test(line) || /^funding/i.test(line) ||
+    /^conflict of interest/i.test(line) ||
+    /^edited by:/i.test(line) || /^reviewed by:/i.test(line) ||
+    /^\*?correspondence:/i.test(line) || /^specialty section:/i.test(line) ||
+    /^citation:/i.test(line) || /^frontiers in/i.test(line)
+  );
+}
+
+function rawToParagraphs(rawLines) {
+  rawLines = rawLines.filter(line => !isLikelyFootnoteLine(line));
+  if (!rawLines.length) return [];
+
+  const paragraphs = [];
+  let buf = [rawLines[0]];
+  for (let i = 1; i < rawLines.length; i++) {
+    const prev = rawLines[i - 1];
+    const cur = rawLines[i];
+    const prevEndsSentence = /[.!?]\s*["')\]]?$/.test(prev);
+    const curStartsCap = /^[A-Z]/.test(cur) || /^\d+\./.test(cur);
+    const prevShort = prev.length < 60;
+    if (prevEndsSentence && curStartsCap && prevShort) {
+      paragraphs.push(mergeLines(buf));
+      buf = [cur];
+    } else {
+      buf.push(cur);
+    }
+  }
+  paragraphs.push(mergeLines(buf));
+  return paragraphs.map(p => p.trim()).filter(p => p.length > 30);
+}
+
+function mergeLines(lines) {
+  return lines.reduce((acc, line) => {
+    if (!acc) return line;
+    if (acc.endsWith('-') && /^[a-z]/.test(line)) return acc.slice(0, -1) + line;
+    return acc + ' ' + line;
+  }, '').replace(/\s+/g, ' ');
+}
+
+function splitSentences(text) {
+  if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+    try {
+      const seg = new Intl.Segmenter('en', { granularity: 'sentence' });
+      return [...seg.segment(text)].map(s => s.segment.trim()).filter(Boolean);
+    } catch (e) {}
+  }
+  return text.split(/(?<=[.!?])\s+(?=[A-Z])/).filter(Boolean);
+}
+
+function stripCitations(text) {
+  return text
+    .replace(/\([^)]*\b\d{4}[a-z]?\b[^)]*\)/g, '')
+    .replace(/\(\s*(?:e\.g\.|cf\.|see|i\.e\.)[,\s]*\)/gi, '')
+    .replace(/\[[\d,\s\-]+\]/g, '')
+    .replace(/\[\^[^\]]+\]/g, '')
+    .replace(/\s+([.,;:])/g, '$1')
+    .replace(/\s+/g, ' ').trim();
+}
+
+// ============================================================
+// RENDER
+// ============================================================
+function renderPaper(paper) {
+  const main = document.getElementById('main');
+  let html = `<div class="reader" id="reader">
+    <h1 class="paper-title">${escapeHtml(paper.title)}</h1>
+    <div class="paper-meta">Parsed from PDF · ${paper.sections.length} sections detected · Structure may be imperfect — use settings to adjust view</div>`;
+
+  paper.sections.forEach((section, si) => {
+    html += `<section class="section${section.core ? ' core' : ''}" data-section="${si}" id="${section.id}">`;
+    html += `<h2 class="section-heading">`;
+    if (section.num) html += `<span class="num">${section.num}</span> `;
+    html += `${escapeHtml(section.heading)}</h2>`;
+    section.paragraphs.forEach((p, pi) => {
+      const sentences = splitSentences(p);
+      const sentenceHtml = sentences.map((s, i) =>
+        `<span class="sentence" data-section="${si}" data-para="${pi}" data-sent="${i}">${escapeHtml(s)}</span>`
+      ).join(' ');
+      html += `<p class="paragraph" data-section="${si}" data-para="${pi}">${sentenceHtml}</p>`;
+    });
+    html += `</section>`;
+  });
+  html += `</div>`;
+  main.innerHTML = html;
+
+  State.sentences = [];
+  document.querySelectorAll('.sentence').forEach(el => {
+    State.sentences.push({
+      el, text: el.textContent, cleanText: stripCitations(el.textContent),
+      sectionIdx: parseInt(el.dataset.section),
+      paraIdx: parseInt(el.dataset.para),
+      sentIdx: parseInt(el.dataset.sent)
+    });
+  });
+
+  applyBionic();
+  renderSidebar();
+  setupTTSBar();
+  enableControls();
+  updateFirstParagraph();
+}
+
+function renderSidebar() {
+  const list = document.getElementById('sectionList');
+  list.innerHTML = '';
+  State.paper.sections.forEach((section, i) => {
+    const li = document.createElement('li');
+    li.className = 'section-item' + (section.core ? ' core' : '') + (i === State.currentSection ? ' active' : '') + (State.readSections.has(i) ? ' read' : '');
+    li.dataset.section = i;
+    li.innerHTML = (section.num ? `<span class="section-num">${section.num}</span>` : '') + escapeHtml(section.heading);
+    li.addEventListener('click', () => jumpToSection(i));
+    list.appendChild(li);
+  });
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function applyBionic() {
+  const reader = document.getElementById('reader');
+  if (!reader) return;
+  if (State.settings.bionic) reader.classList.add('bionic');
+  else reader.classList.remove('bionic');
+  document.querySelectorAll('.sentence').forEach(el => {
+    if (State.settings.bionic) {
+      if (!el.dataset.original) el.dataset.original = el.textContent;
+      el.innerHTML = bionicize(el.dataset.original);
+    } else if (el.dataset.original) {
+      el.textContent = el.dataset.original;
+    }
+  });
+}
+
+function bionicize(text) {
+  return text.replace(/\b([A-Za-z]+)\b/g, (match, word) => {
+    const split = Math.max(1, Math.ceil(word.length * 0.45));
+    return `<b>${escapeHtml(word.slice(0, split))}</b>${escapeHtml(word.slice(split))}`;
+  });
+}
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+function jumpToSection(i) {
+  const section = document.getElementById('s' + i);
+  if (section) {
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    State.currentSection = i;
+    renderSidebar();
+    if (State.mode === 'focus') {
+      State.currentParagraph = 0;
+      updateFocus();
+    }
+  }
+}
+
+function updateFirstParagraph() {
+  const first = document.querySelector('.paragraph');
+  if (first) first.classList.add('current');
+}
+
+const mainEl = document.getElementById('main');
+
+mainEl.addEventListener('click', (e) => {
+  const sentEl = e.target.closest('.sentence');
+  if (!sentEl) return;
+  const selection = window.getSelection();
+  if (selection && selection.toString().trim().length > 0) return;
+  const idx = State.sentences.findIndex(s => s.el === sentEl);
+  if (idx < 0) return;
+  stopSpeaking();
+  State.currentSentence = idx;
+  State.lastPlayedSection = State.sentences[idx].sectionIdx;
+  playCurrent();
+});
+
+mainEl.addEventListener('scroll', () => {
+  if (!State.paper) return;
+  const sections = document.querySelectorAll('.section');
+  const scrollTop = mainEl.scrollTop;
+  let active = 0;
+  sections.forEach((s, i) => { if (s.offsetTop <= scrollTop + 100) active = i; });
+  if (active !== State.currentSection) {
+    const prev = State.currentSection;
+    const dwellMs = Date.now() - (State.sectionEnterTime || Date.now());
+    State.currentSection = active;
+    State.sectionEnterTime = Date.now();
+    renderSidebar();
+    updateProgress();
+    if (active > prev && dwellMs > 6000 && !State.readSections.has(prev)) {
+      State.readSections.add(prev);
+      renderSidebar();
+      if (State.settings.recall) promptRecall(prev);
+    }
+  }
+});
+
+function updateProgress() {
+  const total = State.paper?.sections?.length || 1;
+  const pct = (State.currentSection + 1) / total * 100;
+  document.getElementById('progressBar').style.width = pct + '%';
+}
+
+// ============================================================
+// READING MODES
+// ============================================================
+function setMode(mode) {
+  const main = document.getElementById('main');
+  main.classList.remove('skeleton-mode', 'focus-mode');
+  State.mode = mode;
+  if (mode === 'skeleton') main.classList.add('skeleton-mode');
+  if (mode === 'focus') {
+    main.classList.add('focus-mode');
+    State.currentParagraph = 0;
+    updateFocus();
+  }
+}
+
+function updateFocus() {
+  document.querySelectorAll('.paragraph').forEach(p => p.classList.remove('current'));
+  const allParas = document.querySelectorAll('.paragraph');
+  const target = allParas[State.currentParagraph];
+  if (target) {
+    target.classList.add('current');
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
+function nextParagraph() {
+  const allParas = document.querySelectorAll('.paragraph');
+  if (State.currentParagraph < allParas.length - 1) {
+    State.currentParagraph++;
+    if (State.mode === 'focus') updateFocus();
+    else allParas[State.currentParagraph].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    checkSectionRead();
+  }
+}
+
+function prevParagraph() {
+  if (State.currentParagraph > 0) {
+    State.currentParagraph--;
+    if (State.mode === 'focus') updateFocus();
+    else document.querySelectorAll('.paragraph')[State.currentParagraph].scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
+function checkSectionRead() {
+  const allParas = document.querySelectorAll('.paragraph');
+  const cur = allParas[State.currentParagraph];
+  if (!cur) return;
+  const sIdx = parseInt(cur.dataset.section);
+  const sectionParas = document.querySelectorAll(`.paragraph[data-section="${sIdx - 1}"]`);
+  if (sIdx > 0 && sectionParas.length && !State.readSections.has(sIdx - 1)) {
+    State.readSections.add(sIdx - 1);
+    renderSidebar();
+    if (State.settings.recall) promptRecall(sIdx - 1);
+  }
+}
+
+// ============================================================
+// TTS
+// ============================================================
+function setupTTSBar() {
+  if (document.querySelector('.tts-bar')) return;
+  const bar = document.createElement('div');
+  bar.className = 'tts-bar';
+  bar.innerHTML = `
+    <button class="tts-btn secondary" id="ttsPrev" title="Previous sentence">⏮</button>
+    <button class="tts-btn" id="ttsPlay" title="Play (space)">▶</button>
+    <button class="tts-btn secondary" id="ttsNext" title="Next sentence">⏭</button>
+    <div class="tts-info" id="ttsInfo">Ready</div>
+    <select class="tts-speed" id="ttsSpeed">
+      <option value="0.8">0.8×</option><option value="1" selected>1×</option>
+      <option value="1.2">1.2×</option><option value="1.5">1.5×</option>
+      <option value="1.8">1.8×</option><option value="2">2×</option>
+    </select>
+  `;
+  document.body.appendChild(bar);
+  document.getElementById('ttsPlay').addEventListener('click', togglePlay);
+  document.getElementById('ttsNext').addEventListener('click', () => { stopSpeaking(); State.currentSentence++; playCurrent(); });
+  document.getElementById('ttsPrev').addEventListener('click', () => { stopSpeaking(); State.currentSentence = Math.max(0, State.currentSentence - 1); playCurrent(); });
+  document.getElementById('ttsSpeed').addEventListener('change', e => { State.speed = parseFloat(e.target.value); });
+}
+
+function togglePlay() {
+  if (State.speaking) stopSpeaking();
+  else {
+    if (State.currentSentence < 0) State.currentSentence = findVisibleSentence();
+    playCurrent();
+  }
+}
+
+function findVisibleSentence() {
+  for (let i = 0; i < State.sentences.length; i++) {
+    const r = State.sentences[i].el.getBoundingClientRect();
+    if (r.top > 100) return i;
+  }
+  return 0;
+}
+
+function playCurrent() {
+  if (State.currentSentence >= State.sentences.length) {
+    stopSpeaking();
+    State.currentSentence = -1;
+    return;
+  }
+  const sent = State.sentences[State.currentSentence];
+
+  if (State.lastPlayedSection >= 0 && sent.sectionIdx > State.lastPlayedSection
+      && !State.readSections.has(State.lastPlayedSection)) {
+    const finishedSection = State.lastPlayedSection;
+    State.readSections.add(finishedSection);
+    State.lastPlayedSection = sent.sectionIdx;
+    renderSidebar();
+    if (State.settings.recall) {
+      promptRecall(finishedSection);
+      return;
+    }
+  }
+  State.lastPlayedSection = sent.sectionIdx;
+
+  const text = State.settings.skipCite ? sent.cleanText : sent.text;
+  if (!text || text.length < 2) {
+    State.currentSentence++;
+    playCurrent();
+    return;
+  }
+
+  document.querySelectorAll('.sentence.speaking').forEach(el => el.classList.remove('speaking'));
+  sent.el.classList.add('speaking');
+  sent.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.rate = State.speed;
+  if (State.voice) utt.voice = State.voice;
+  utt.onend = () => {
+    sent.el.classList.remove('speaking');
+    if (State.speaking) { State.currentSentence++; playCurrent(); }
+  };
+  utt.onerror = () => { sent.el.classList.remove('speaking'); State.speaking = false; updatePlayButton(); };
+
+  State.speaking = true;
+  updatePlayButton();
+  updateTTSInfo();
+  speechSynthesis.speak(utt);
+}
+
+function stopSpeaking() {
+  speechSynthesis.cancel();
+  State.speaking = false;
+  document.querySelectorAll('.sentence.speaking').forEach(el => el.classList.remove('speaking'));
+  updatePlayButton();
+}
+
+function updatePlayButton() {
+  const btn = document.getElementById('ttsPlay');
+  if (btn) btn.textContent = State.speaking ? '⏸' : '▶';
+}
+
+function updateTTSInfo() {
+  const info = document.getElementById('ttsInfo');
+  if (!info) return;
+  if (State.speaking && State.currentSentence >= 0) {
+    const s = State.sentences[State.currentSentence];
+    info.textContent = `Section ${s.sectionIdx + 1} · sentence ${State.currentSentence + 1}/${State.sentences.length}`;
+  } else info.textContent = 'Ready';
+}
+
+function loadVoices() {
+  const select = document.getElementById('voiceSelect');
+  const voices = speechSynthesis.getVoices().filter(v => v.lang.startsWith('en'));
+  if (!voices.length) { select.innerHTML = '<option>No voices available</option>'; return; }
+  select.innerHTML = voices.map((v, i) => `<option value="${i}">${v.name} (${v.lang})</option>`).join('');
+  const preferred = voices.findIndex(v => /natural|neural|google|samantha/i.test(v.name));
+  const idx = preferred >= 0 ? preferred : 0;
+  select.value = idx;
+  State.voice = voices[idx];
+  select.onchange = () => { State.voice = voices[parseInt(select.value)]; };
+}
+speechSynthesis.onvoiceschanged = loadVoices;
+setTimeout(loadVoices, 100);
+
+// ============================================================
+// RECALL PROMPT
+// ============================================================
+function promptRecall(sectionIdx) {
+  const section = State.paper.sections[sectionIdx];
+  if (!section) return;
+  if (State.recallOpen) return;
+  State.recallOpen = true;
+
+  if (State.speaking) stopSpeaking();
+
+  const isEdit = !!(section.recallNote && section.recallNote.trim());
+  const overlay = document.createElement('div');
+  overlay.className = 'recall-overlay';
+  overlay.innerHTML = `
+    <div class="recall-box">
+      <div class="recall-title">${isEdit ? 'Edit your note' : 'What was that about?'}</div>
+      <div class="recall-sub">
+        ${isEdit
+          ? `Your note for <b>${escapeHtml(section.heading)}</b>. Edit and save, or clear it to start over.`
+          : `You just finished <b>${escapeHtml(section.heading)}</b>. Try to write a sentence or two in your own words about what it said. This consolidates memory better than re-reading.`}
+      </div>
+      <textarea class="recall-input" placeholder="In my own words…" autofocus>${escapeHtml(section.recallNote || '')}</textarea>
+      <div class="recall-actions">
+        <button class="recall-skip">${isEdit ? 'Cancel' : 'Skip this time'}</button>
+        <button class="btn primary">${isEdit ? 'Save changes' : 'Saved — continue'}</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  const close = () => { overlay.remove(); State.recallOpen = false; };
+  const ta = overlay.querySelector('textarea');
+  setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 50);
+
+  const save = () => {
+    section.recallNote = ta.value.trim();
+    if (section.recallNote) State.readSections.add(sectionIdx);
+    else State.readSections.delete(sectionIdx);
+    saveNotes();
+    renderSidebar();
+    renderNotes();
+    close();
+  };
+
+  overlay.querySelector('.recall-skip').addEventListener('click', close);
+  overlay.querySelector('.btn.primary').addEventListener('click', save);
+  ta.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); save(); }
+  });
+  overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+}
+
+// ============================================================
+// CONTROLS / SETTINGS
+// ============================================================
+function enableControls() {
+  ['btnSkeleton', 'btnFocus', 'btnFull'].forEach(id => { document.getElementById(id).disabled = false; });
+}
+
+document.getElementById('btnSkeleton').addEventListener('click', () => setMode('skeleton'));
+document.getElementById('btnFocus').addEventListener('click', () => setMode('focus'));
+document.getElementById('btnFull').addEventListener('click', () => setMode('full'));
+
+document.getElementById('fontSelect').addEventListener('change', e => { document.documentElement.style.setProperty('--body-font', FONTS[e.target.value]); });
+document.getElementById('sizeSlider').addEventListener('input', e => { document.documentElement.style.setProperty('--body-size', e.target.value + 'px'); document.getElementById('sizeValue').textContent = e.target.value; });
+document.getElementById('lineSlider').addEventListener('input', e => { document.documentElement.style.setProperty('--body-line', e.target.value); document.getElementById('lineValue').textContent = e.target.value; });
+document.getElementById('letterSlider').addEventListener('input', e => { document.documentElement.style.setProperty('--body-letter', e.target.value + 'em'); document.getElementById('letterValue').textContent = e.target.value; });
+document.getElementById('widthSlider').addEventListener('input', e => { document.documentElement.style.setProperty('--body-width', e.target.value + 'ch'); document.getElementById('widthValue').textContent = e.target.value; });
+document.getElementById('weightSlider').addEventListener('input', e => { document.documentElement.style.setProperty('--body-weight', e.target.value); document.getElementById('weightValue').textContent = e.target.value; });
+
+function toggle(id, key, onChange) {
+  const el = document.getElementById(id);
+  el.addEventListener('click', () => {
+    el.classList.toggle('on');
+    State.settings[key] = el.classList.contains('on');
+    if (onChange) onChange();
+  });
+}
+toggle('bionicToggle', 'bionic', applyBionic);
+toggle('dimToggle', 'dim', () => { document.getElementById('main').classList.toggle('dim-mode', State.settings.dim); });
+toggle('skipCiteToggle', 'skipCite');
+toggle('recallToggle', 'recall');
+
+document.querySelectorAll('.theme-swatch').forEach(sw => {
+  sw.addEventListener('click', () => {
+    document.querySelectorAll('.theme-swatch').forEach(s => s.classList.remove('active'));
+    sw.classList.add('active');
+    document.body.dataset.theme = sw.dataset.theme;
+    State.settings.theme = sw.dataset.theme;
+  });
+});
+
+// ============================================================
+// LIBRARY STORAGE (IndexedDB)
+// IndexedDB lets us store PDFs (often several MB) which localStorage can't.
+// Two object stores: 'papers' (metadata) and 'pdfs' (PDF binary data, kept
+// separate so we can list the library cheaply without loading every PDF).
+// All operations gracefully fail if IndexedDB is unavailable.
+// ============================================================
+const DB_NAME = 'readibly';
+const DB_VERSION = 1;
+let _dbPromise = null;
+
+function openDB() {
+  if (_dbPromise) return _dbPromise;
+  _dbPromise = new Promise((resolve, reject) => {
+    if (!window.indexedDB) { reject(new Error('IndexedDB not available')); return; }
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains('papers')) db.createObjectStore('papers', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('pdfs')) db.createObjectStore('pdfs', { keyPath: 'id' });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  return _dbPromise;
+}
+
+function dbOp(store, mode, fn) {
+  return openDB().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(store, mode);
+    const os = tx.objectStore(store);
+    const req = fn(os);
+    tx.oncomplete = () => resolve(req.result);
+    tx.onerror = () => reject(tx.error);
+    req.onerror = () => reject(req.error);
+  })).catch(e => { console.warn('DB op failed:', e); return null; });
+}
+
+async function libraryListPapers() {
+  const result = await dbOp('papers', 'readonly', os => os.getAll());
+  if (!result) return [];
+  // Filter out internal sync metadata stored in same object store
+  return result.filter(p => p.id && !p.id.startsWith('__'));
+}
+
+async function librarySavePaper(paperId, paperData, pdfBuffer) {
+  await dbOp('papers', 'readwrite', os => os.put({ id: paperId, ...paperData }));
+  if (pdfBuffer) {
+    await dbOp('pdfs', 'readwrite', os => os.put({ id: paperId, data: pdfBuffer }));
+  }
+}
+
+async function libraryUpdatePaperMeta(paperId, partial) {
+  const existing = await dbOp('papers', 'readonly', os => os.get(paperId));
+  if (!existing) return;
+  await dbOp('papers', 'readwrite', os => os.put({ ...existing, ...partial, id: paperId }));
+}
+
+async function libraryGetPaper(paperId) {
+  return await dbOp('papers', 'readonly', os => os.get(paperId));
+}
+
+async function libraryGetPDF(paperId) {
+  const r = await dbOp('pdfs', 'readonly', os => os.get(paperId));
+  return r?.data || null;
+}
+
+async function libraryDeletePaper(paperId) {
+  await dbOp('papers', 'readwrite', os => os.delete(paperId));
+  await dbOp('pdfs', 'readwrite', os => os.delete(paperId));
+  // If folder sync is connected, also remove the paper's files from the folder
+  // so they don't get re-pulled on next sync. Best-effort — fails silently.
+  if (_syncFolderHandle) {
+    try {
+      if (await ensureFolderPermission()) {
+        const safeId = paperId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60);
+        await _syncFolderHandle.removeEntry(`paper-${safeId}.json`).catch(() => {});
+        await _syncFolderHandle.removeEntry(`paper-${safeId}.pdf`).catch(() => {});
+        await writeIndexFile();
+      }
+    } catch (e) { console.warn('Folder cleanup on delete failed:', e); }
+  }
+}
+
+async function libraryGetMostRecent() {
+  const papers = await libraryListPapers();
+  if (!papers.length) return null;
+  return papers.sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0))[0];
+}
+
+// ============================================================
+// PERSISTENT STORAGE (per-paper notes)
+// Keyed by PDF fingerprint when available, falling back to title hash.
+// ============================================================
+function safeStorageGet(key) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; }
+  catch (e) { return null; }
+}
+function safeStorageSet(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); return true; }
+  catch (e) { return false; }
+}
+function simpleHash(str) {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = ((hash << 5) - hash) + str.charCodeAt(i);
+    hash |= 0;
+  }
+  return Math.abs(hash).toString(36);
+}
+function paperKey(paper) {
+  return 'Readibly-paper:' + (paper.fingerprint || simpleHash(paper.title));
+}
+
+function saveNotes() {
+  if (!State.paper) return;
+  const data = {
+    title: State.paper.title,
+    fingerprint: State.paper.fingerprint || null,
+    recall: {},
+    updatedAt: Date.now()
+  };
+  State.paper.sections.forEach((s, i) => {
+    if (s.recallNote && s.recallNote.trim()) data.recall[i] = s.recallNote;
+  });
+  if (safeStorageSet(paperKey(State.paper), data)) showSaveToast('Saved');
+  // Bump library timestamp
+  if (State.paperId) {
+    libraryUpdatePaperMeta(State.paperId, { lastOpened: Date.now() });
+  }
+  // Sync to folder if connected (debounced)
+  if (typeof triggerSyncForCurrentPaper === 'function') {
+    triggerSyncForCurrentPaper();
+  }
+}
+
+function loadNotes(paper) {
+  const stored = safeStorageGet(paperKey(paper));
+  if (!stored || !stored.recall) return false;
+  let restored = 0;
+  paper.sections.forEach((s, i) => {
+    if (stored.recall[i]) { s.recallNote = stored.recall[i]; State.readSections.add(i); restored++; }
+  });
+  return restored > 0;
+}
+
+function showSaveToast(msg) {
+  let toast = document.querySelector('.save-toast');
+  if (!toast) { toast = document.createElement('div'); toast.className = 'save-toast'; document.body.appendChild(toast); }
+  toast.textContent = '✓  ' + msg;
+  toast.classList.add('show');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => toast.classList.remove('show'), 1800);
+}
+
+function renderNotes() {
+  const list = document.getElementById('notesList');
+  if (!list) return;
+  if (!State.paper) { list.innerHTML = '<div class="notes-empty">Load a paper to take notes.</div>'; return; }
+  list.innerHTML = '';
+  State.paper.sections.forEach((s, i) => {
+    const hasNote = !!(s.recallNote && s.recallNote.trim());
+    const item = document.createElement('div');
+    item.className = 'note-item' + (hasNote ? '' : ' empty');
+    item.dataset.section = i;
+    item.innerHTML = `
+      <div class="note-section-name">
+        ${s.num ? `<span class="num">${s.num}</span>` : ''}
+        ${escapeHtml(s.heading)}
+      </div>
+      <div class="note-text${hasNote ? '' : ' placeholder'}">
+        ${hasNote ? escapeHtml(s.recallNote) : 'No note yet — click to add'}
+      </div>`;
+    item.addEventListener('click', () => promptRecall(i));
+    list.appendChild(item);
+  });
+}
+
+function exportNotesAsMarkdown() {
+  if (!State.paper) return;
+  let md = `# ${State.paper.title}\n\n`;
+  let hasAny = false;
+  State.paper.sections.forEach((s) => {
+    if (s.recallNote && s.recallNote.trim()) {
+      hasAny = true;
+      const heading = (s.num ? s.num + ' ' : '') + s.heading;
+      md += `## ${heading}\n\n${s.recallNote.trim()}\n\n`;
+    }
+  });
+  if (!hasAny) md += '_No notes yet._\n\n';
+  md += `\n---\n_Exported from Readibly on ${new Date().toLocaleString()}_\n`;
+  const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  const safeName = State.paper.title.slice(0, 60).replace(/[^\w\s-]/g, '').trim() || 'paper';
+  a.download = `${safeName} — notes.md`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showSaveToast('Exported');
+}
+
+function copyNotesToClipboard() {
+  if (!State.paper) return;
+  let md = `# ${State.paper.title}\n\n`;
+  let hasAny = false;
+  State.paper.sections.forEach((s) => {
+    if (s.recallNote && s.recallNote.trim()) {
+      hasAny = true;
+      const heading = (s.num ? s.num + ' ' : '') + s.heading;
+      md += `## ${heading}\n\n${s.recallNote.trim()}\n\n`;
+    }
+  });
+  if (!hasAny) { showSaveToast('No notes to copy'); return; }
+  navigator.clipboard.writeText(md).then(
+    () => showSaveToast('Copied'),
+    () => showSaveToast('Copy failed')
+  );
+}
+
+// ============================================================
+// SYNC: folder picker (Chrome/Edge) + universal export/import
+// ============================================================
+//
+// Folder sync uses the File System Access API. When connected, the chosen
+// folder gets one file per paper:
+//
+//     readibly-library/
+//       paper-{id}.json    ← notes + metadata for one paper
+//       _index.json        ← summary of the whole library (for quick view)
+//
+// Notes auto-save to the folder whenever they change locally. If the user
+// edits a notes JSON file outside Readibly (or on another device that shares
+// the folder via iCloud/Drive/Dropbox), changes get pulled in on next sync.
+//
+// The folder handle survives across page reloads via IndexedDB, but Chrome
+// requires the user to confirm permission once per session — the auto-resume
+// silently retries with permission prompt on first save.
+//
+// Export/import is a single JSON file: a plain backup that works in every
+// browser. No sync, just a snapshot.
+// ============================================================
+
+const SYNC_KEY = 'readibly-sync-config';
+let _syncFolderHandle = null;
+let _syncDebounceTimer = null;
+
+function isFolderSyncSupported() {
+  return typeof window.showDirectoryPicker === 'function';
+}
+
+// Persist the folder handle (IndexedDB can store these as opaque objects)
+async function saveFolderHandle(handle) {
+  await dbOp('papers', 'readwrite', os => os.put({ id: '__sync_folder__', handle }));
+}
+async function loadFolderHandle() {
+  const r = await dbOp('papers', 'readonly', os => os.get('__sync_folder__'));
+  return r?.handle || null;
+}
+async function clearFolderHandle() {
+  await dbOp('papers', 'readwrite', os => os.delete('__sync_folder__'));
+}
+
+function setSyncStatus(text, state = '') {
+  const el = document.getElementById('syncStatus');
+  if (!el) return;
+  el.textContent = text;
+  el.className = 'sync-status' + (state ? ' ' + state : '');
+}
+
+async function connectFolder() {
+  if (!isFolderSyncSupported()) {
+    showSaveToast('Folder sync needs Chrome or Edge');
+    return;
+  }
+  try {
+    const handle = await window.showDirectoryPicker({
+      id: 'readibly-library',
+      mode: 'readwrite',
+      startIn: 'documents'
+    });
+    _syncFolderHandle = handle;
+    await saveFolderHandle(handle);
+    updateSyncButtons(true);
+    showSaveToast('Folder connected');
+    // Two-way sync: pull anything in the folder we don't have locally,
+    // then push anything local that's missing or newer than what's in the
+    // folder. Both functions use timestamp comparison, so running them in
+    // sequence converges both sides correctly.
+    setSyncStatus('Syncing…', 'syncing');
+    await pullFromFolder();
+    await syncFullLibraryToFolder();
+    setSyncStatus(`Connected: ${handle.name}`, 'connected');
+    // Refresh the library view if it's currently shown
+    if (document.getElementById('libraryGrid')) {
+      await renderLibraryGrid();
+    }
+  } catch (e) {
+    if (e.name !== 'AbortError') {
+      console.warn('Folder connect failed:', e);
+      setSyncStatus('Could not connect folder', 'error');
+    }
+  }
+}
+
+async function disconnectFolder() {
+  _syncFolderHandle = null;
+  await clearFolderHandle();
+  updateSyncButtons(false);
+  setSyncStatus('Not connected');
+  showSaveToast('Folder disconnected');
+}
+
+async function ensureFolderPermission() {
+  if (!_syncFolderHandle) return false;
+  try {
+    const opts = { mode: 'readwrite' };
+    let perm = await _syncFolderHandle.queryPermission(opts);
+    if (perm === 'granted') return true;
+    perm = await _syncFolderHandle.requestPermission(opts);
+    return perm === 'granted';
+  } catch (e) { return false; }
+}
+
+// Write a single paper's notes to the folder. Called on every note save.
+// Also writes the PDF if it's not already in the folder (write-once — PDFs
+// don't change, so we skip the upload if the file already exists with the
+// right size).
+async function syncPaperToFolder(paperId) {
+  if (!_syncFolderHandle) return;
+  if (!(await ensureFolderPermission())) {
+    setSyncStatus('Permission needed — click Connect folder', 'error');
+    return;
+  }
+  setSyncStatus('Syncing…', 'syncing');
+  try {
+    const meta = await libraryGetPaper(paperId);
+    if (!meta) return;
+    const notesKey = 'Readibly-paper:' + (meta.fingerprint || simpleHash(meta.title));
+    const notesData = safeStorageGet(notesKey) || { recall: {} };
+    const entry = {
+      id: paperId,
+      title: meta.title,
+      fileName: meta.fileName,
+      fingerprint: meta.fingerprint,
+      sectionCount: meta.sectionCount,
+      addedAt: meta.addedAt,
+      lastOpened: meta.lastOpened,
+      notes: notesData.recall || {},
+      updatedAt: Date.now()
+    };
+    const safeId = paperId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60);
+
+    // Write the notes JSON (small, fast, always)
+    const jsonHandle = await _syncFolderHandle.getFileHandle(`paper-${safeId}.json`, { create: true });
+    const jsonWritable = await jsonHandle.createWritable();
+    await jsonWritable.write(JSON.stringify(entry, null, 2));
+    await jsonWritable.close();
+
+    // Write the PDF if we have it locally and it's not already in the folder
+    // with the same size (PDFs don't change, so skip if already there)
+    const pdfBuffer = await libraryGetPDF(paperId);
+    if (pdfBuffer) {
+      const pdfFileName = `paper-${safeId}.pdf`;
+      let needsUpload = true;
+      try {
+        const existing = await _syncFolderHandle.getFileHandle(pdfFileName);
+        const existingFile = await existing.getFile();
+        if (existingFile.size === pdfBuffer.byteLength) needsUpload = false;
+      } catch (e) { /* file doesn't exist yet — needs upload */ }
+      if (needsUpload) {
+        setSyncStatus('Uploading PDF…', 'syncing');
+        const pdfHandle = await _syncFolderHandle.getFileHandle(pdfFileName, { create: true });
+        const pdfWritable = await pdfHandle.createWritable();
+        await pdfWritable.write(pdfBuffer);
+        await pdfWritable.close();
+      }
+    }
+
+    await writeIndexFile();
+    setSyncStatus(`Connected: ${_syncFolderHandle.name}`, 'connected');
+  } catch (e) {
+    console.warn('Sync paper failed:', e);
+    setSyncStatus('Sync failed — see console', 'error');
+  }
+}
+
+// Write a summary index file so the folder is human-readable
+async function writeIndexFile() {
+  if (!_syncFolderHandle) return;
+  try {
+    const papers = await libraryListPapers();
+    const summary = papers
+      .filter(p => p.id !== '__sync_folder__')
+      .map(p => ({
+        id: p.id,
+        title: p.title,
+        sectionCount: p.sectionCount,
+        lastOpened: p.lastOpened,
+        addedAt: p.addedAt
+      }))
+      .sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0));
+    const indexHandle = await _syncFolderHandle.getFileHandle('_index.json', { create: true });
+    const writable = await indexHandle.createWritable();
+    await writable.write(JSON.stringify({ papers: summary, generatedAt: Date.now() }, null, 2));
+    await writable.close();
+  } catch (e) { console.warn('Index write failed:', e); }
+}
+
+// Push the entire library to the folder (used on first connect)
+async function syncFullLibraryToFolder() {
+  if (!_syncFolderHandle) return;
+  setSyncStatus('Syncing all papers…', 'syncing');
+  const papers = await libraryListPapers();
+  for (const p of papers) {
+    if (p.id === '__sync_folder__') continue;
+    await syncPaperToFolder(p.id);
+  }
+  setSyncStatus(`Connected: ${_syncFolderHandle.name}`, 'connected');
+  showSaveToast(`Synced ${papers.filter(p => p.id !== '__sync_folder__').length} papers`);
+}
+
+// Pull from folder on startup: any paper-*.json that's not in the local library
+// gets imported (notes-only — PDFs stay where they were originally loaded).
+async function pullFromFolder() {
+  if (!_syncFolderHandle) return;
+  if (!(await ensureFolderPermission())) return;
+  try {
+    const localPapers = await libraryListPapers();
+    const localById = new Map(localPapers.map(p => [p.id, p]));
+    const localByFingerprint = new Map();
+    localPapers.forEach(p => { if (p.fingerprint) localByFingerprint.set(p.fingerprint, p); });
+
+    // Build a map of available PDF files in the folder so we can attach them
+    // to papers as we import. Keyed by safeId so we can look them up cheaply.
+    const pdfsInFolder = new Map();
+    for await (const entry of _syncFolderHandle.values()) {
+      if (entry.kind === 'file' && entry.name.startsWith('paper-') && entry.name.endsWith('.pdf')) {
+        const safeId = entry.name.slice('paper-'.length, -'.pdf'.length);
+        pdfsInFolder.set(safeId, entry);
+      }
+    }
+
+    let imported = 0, updated = 0, pdfsAdded = 0;
+    for await (const entry of _syncFolderHandle.values()) {
+      if (entry.kind !== 'file') continue;
+      if (!entry.name.startsWith('paper-') || !entry.name.endsWith('.json')) continue;
+      if (entry.name === '_index.json') continue;
+      try {
+        const file = await entry.getFile();
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!data.id) continue;
+        // Skip orphan entries with no notes
+        const incomingNoteCount = Object.keys(data.notes || {}).length;
+        if (incomingNoteCount === 0) continue;
+
+        const local = (data.fingerprint && localByFingerprint.get(data.fingerprint))
+          || localById.get(data.id);
+        const folderTime = data.updatedAt || 0;
+        const localNotesKey = 'Readibly-paper:' + (data.fingerprint || simpleHash(data.title));
+        const localNotes = safeStorageGet(localNotesKey);
+        const localTime = localNotes?.updatedAt || 0;
+        const safeId = data.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60);
+
+        // Try to grab the matching PDF from the folder if there is one
+        let pdfBuffer = null;
+        const pdfEntry = pdfsInFolder.get(safeId);
+        if (pdfEntry) {
+          try {
+            const pdfFile = await pdfEntry.getFile();
+            pdfBuffer = await pdfFile.arrayBuffer();
+          } catch (e) { console.warn('Could not read PDF from folder:', e); }
+        }
+
+        if (!local) {
+          // Brand new paper — import metadata, notes, and PDF if available
+          await librarySavePaper(data.id, {
+            title: data.title,
+            fileName: data.fileName,
+            fingerprint: data.fingerprint,
+            sectionCount: data.sectionCount,
+            lastOpened: data.lastOpened || Date.now(),
+            addedAt: data.addedAt || Date.now()
+          }, pdfBuffer);
+          safeStorageSet(localNotesKey, {
+            title: data.title, fingerprint: data.fingerprint,
+            recall: data.notes || {}, updatedAt: folderTime
+          });
+          imported++;
+          if (pdfBuffer) pdfsAdded++;
+        } else {
+          // Paper exists locally — update notes if folder version is newer
+          if (folderTime > localTime) {
+            safeStorageSet(localNotesKey, {
+              title: data.title, fingerprint: data.fingerprint,
+              recall: data.notes || {}, updatedAt: folderTime
+            });
+            updated++;
+          }
+          // Also fill in the PDF if we have a notes-only local entry but
+          // the folder has the PDF
+          const localBuffer = await libraryGetPDF(local.id);
+          if (!localBuffer && pdfBuffer) {
+            await librarySavePaper(local.id, {
+              title: local.title,
+              fileName: local.fileName || data.fileName,
+              fingerprint: local.fingerprint || data.fingerprint,
+              sectionCount: local.sectionCount || data.sectionCount,
+              lastOpened: local.lastOpened || Date.now(),
+              addedAt: local.addedAt || Date.now()
+            }, pdfBuffer);
+            pdfsAdded++;
+          }
+        }
+      } catch (e) { console.warn('Skipping bad sync file:', entry.name, e); }
+    }
+    if (imported || updated || pdfsAdded) {
+      const parts = [];
+      if (imported) parts.push(`${imported} new`);
+      if (updated) parts.push(`${updated} updated`);
+      if (pdfsAdded) parts.push(`${pdfsAdded} PDFs`);
+      showSaveToast('Pulled: ' + parts.join(', '));
+    }
+  } catch (e) { console.warn('Pull from folder failed:', e); }
+}
+
+function updateSyncButtons(connected) {
+  const connect = document.getElementById('btnConnectFolder');
+  const disconnect = document.getElementById('btnDisconnectFolder');
+  if (!connect || !disconnect) return;
+  if (connected) {
+    connect.style.display = 'none';
+    disconnect.style.display = '';
+  } else {
+    connect.style.display = '';
+    disconnect.style.display = 'none';
+  }
+  if (!isFolderSyncSupported()) {
+    connect.disabled = true;
+    connect.title = 'Folder sync needs Chrome or Edge — use Export/Import instead';
+  }
+}
+
+// Debounced trigger called from saveNotes
+function triggerSyncForCurrentPaper() {
+  if (!_syncFolderHandle || !State.paperId) return;
+  clearTimeout(_syncDebounceTimer);
+  _syncDebounceTimer = setTimeout(() => syncPaperToFolder(State.paperId), 800);
+}
+
+// Debug helper: dump the current library state to a modal so we can see
+// what's actually stored. Useful when sync behaves unexpectedly.
+async function inspectLibrary() {
+  const papers = await libraryListPapers();
+  const rows = await Promise.all(papers.map(async p => {
+    const buffer = await libraryGetPDF(p.id);
+    const notesKey = 'Readibly-paper:' + (p.fingerprint || simpleHash(p.title));
+    const notes = safeStorageGet(notesKey) || {};
+    const noteCount = Object.keys(notes.recall || {}).length;
+    return {
+      id: p.id,
+      title: p.title?.slice(0, 80),
+      fingerprint: p.fingerprint || '(none)',
+      hasPdf: !!buffer,
+      pdfSize: buffer ? Math.round(buffer.byteLength / 1024) + ' KB' : '—',
+      noteCount,
+      lastOpened: p.lastOpened ? new Date(p.lastOpened).toLocaleString() : '(never)'
+    };
+  }));
+
+  const overlay = document.createElement('div');
+  overlay.className = 'recall-overlay';
+  overlay.innerHTML = `
+    <div class="recall-box" style="max-width: 720px;">
+      <div class="recall-title">Library inspector</div>
+      <div class="recall-sub">${papers.length} entries in IndexedDB. Folder sync ${_syncFolderHandle ? 'connected to ' + _syncFolderHandle.name : 'not connected'}.</div>
+      <div style="max-height: 50vh; overflow: auto; font-family: ui-monospace, monospace; font-size: 11px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 12px; margin-bottom: 16px;">
+        ${rows.length === 0 ? '<i>Library is empty.</i>' : rows.map(r => `
+          <div style="padding: 8px 0; border-bottom: 1px solid var(--border);">
+            <div style="font-weight: 700; margin-bottom: 4px;">${escapeHtml(r.title || '(untitled)')}</div>
+            <div>id: <code>${escapeHtml(r.id)}</code></div>
+            <div>fingerprint: <code>${escapeHtml(r.fingerprint)}</code></div>
+            <div>pdf: ${r.hasPdf ? '✓ ' + r.pdfSize : '✗ (notes-only)'} · notes: ${r.noteCount} · opened: ${r.lastOpened}</div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="recall-actions">
+        <button class="recall-skip" id="dbgClose">Close</button>
+        <button class="btn" id="dbgCopy">Copy as JSON</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  overlay.querySelector('#dbgClose').addEventListener('click', () => overlay.remove());
+  overlay.querySelector('#dbgCopy').addEventListener('click', () => {
+    navigator.clipboard.writeText(JSON.stringify(rows, null, 2));
+    showSaveToast('Copied');
+  });
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+}
+
+// ====== Wire up sync UI on page load ======
+(async function initSync() {
+  updateSyncButtons(false);
+  document.getElementById('btnConnectFolder').addEventListener('click', connectFolder);
+  document.getElementById('btnDisconnectFolder').addEventListener('click', disconnectFolder);
+  document.getElementById('btnDebugLibrary').addEventListener('click', inspectLibrary);
+
+  // Try to restore folder handle from previous session
+  try {
+    const handle = await loadFolderHandle();
+    if (handle) {
+      _syncFolderHandle = handle;
+      updateSyncButtons(true);
+      setSyncStatus(`Connected: ${handle.name} (click Connect to confirm)`, '');
+      // Don't auto-prompt for permission — let user trigger it via a save
+      // Pull any external changes once permission is granted
+      const ok = await ensureFolderPermission();
+      if (ok) {
+        setSyncStatus(`Connected: ${handle.name}`, 'connected');
+        await pullFromFolder();
+      }
+    }
+  } catch (e) { console.warn('Sync restore failed:', e); }
+})();
+
+// ============================================================
+// FILE UPLOAD
+// ============================================================
+const fileInput = document.getElementById('fileInput');
+const dropzone = document.getElementById('dropzone');
+
+document.getElementById('btnOpen').addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+
+['dragover', 'dragenter'].forEach(ev => {
+  dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add('drag'); });
+});
+['dragleave', 'dragend', 'drop'].forEach(ev => {
+  dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove('drag'); });
+});
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  const file = e.dataTransfer.files[0];
+  if (file && file.type === 'application/pdf') handleFile(file);
+});
+
+async function handleFile(file) {
+  showLoading('Parsing ' + file.name + '…');
+  try {
+    const buffer = await file.arrayBuffer();
+    const parsed = await parsePDFFromBuffer(buffer.slice(0));
+    const lines = parsed.lines;
+    const fingerprint = parsed.fingerprint;
+    if (!lines.length) throw new Error('No text extracted. This may be a scanned PDF — Readibly needs text-based PDFs for now.');
+    const paper = detectStructure(lines);
+    paper.fingerprint = fingerprint;
+    paper.fileName = file.name;
+    if (!paper.sections.length) throw new Error('Could not detect any sections in this paper.');
+
+    State.paper = paper;
+    State.currentSection = 0;
+    State.currentParagraph = 0;
+    State.readSections = new Set();
+    State.sectionEnterTime = Date.now();
+    State.lastPlayedSection = -1;
+    const restored = loadNotes(paper);
+
+    // Check whether we already have a library entry for this paper
+    // (likely a notes-only one synced from another device). Match by
+    // fingerprint first (most reliable), then by title as a fallback.
+    const newId = fingerprint || simpleHash(paper.title);
+    const existingPapers = await libraryListPapers();
+    const existingMatch = existingPapers.find(p =>
+      (fingerprint && p.fingerprint === fingerprint) ||
+      (!fingerprint && p.title === paper.title)
+    );
+    const paperId = existingMatch ? existingMatch.id : newId;
+    State.paperId = paperId;
+
+    await librarySavePaper(paperId, {
+      title: paper.title,
+      fileName: file.name,
+      fingerprint,
+      sectionCount: paper.sections.length,
+      lastOpened: Date.now(),
+      addedAt: existingMatch?.addedAt || Date.now()
+    }, buffer);
+
+    if (existingMatch && !existingMatch.fingerprint && fingerprint) {
+      // We had this paper before but didn't know its fingerprint. Now we do —
+      // metadata is already updated above. No-op, just an explanatory branch.
+    }
+    if (existingMatch) {
+      showSaveToast('PDF attached to existing notes');
+    }
+
+    renderPaper(paper);
+    renderNotes();
+    updateProgress();
+    if (restored && !existingMatch) showSaveToast('Notes restored');
+    // Sync the new paper to the folder if connected — even with no notes,
+    // the PDF should still be uploaded.
+    if (typeof triggerSyncForCurrentPaper === 'function') {
+      triggerSyncForCurrentPaper();
+    }
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+// Reopen a paper that's already in the library — no file picker needed
+async function reopenPaperFromLibrary(paperId) {
+  showLoading('Loading paper…');
+  try {
+    const meta = await libraryGetPaper(paperId);
+    if (!meta) throw new Error('Paper not found in library');
+    const buffer = await libraryGetPDF(paperId);
+    if (!buffer) {
+      // Paper metadata exists (likely from sync) but the PDF isn't on this
+      // device. Tell the user clearly and send them to the library.
+      showNotesOnlyScreen(meta);
+      return;
+    }
+    const parsed = await parsePDFFromBuffer(buffer.slice(0));
+    if (!parsed.lines.length) throw new Error('Could not re-parse this paper.');
+    const paper = detectStructure(parsed.lines);
+    paper.fingerprint = parsed.fingerprint;
+    paper.fileName = meta.fileName;
+
+    State.paper = paper;
+    State.paperId = paperId;
+    State.currentSection = 0;
+    State.currentParagraph = 0;
+    State.readSections = new Set();
+    State.sectionEnterTime = Date.now();
+    State.lastPlayedSection = -1;
+    loadNotes(paper);
+    await libraryUpdatePaperMeta(paperId, { lastOpened: Date.now() });
+    renderPaper(paper);
+    renderNotes();
+    updateProgress();
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+// When a paper's metadata exists locally (from sync) but the PDF doesn't,
+// show the user what's going on with a clear way forward.
+function showNotesOnlyScreen(meta) {
+  const notesKey = 'Readibly-paper:' + (meta.fingerprint || simpleHash(meta.title));
+  const stored = safeStorageGet(notesKey) || { recall: {} };
+  const noteEntries = Object.entries(stored.recall || {});
+
+  const main = document.getElementById('main');
+  main.innerHTML = `
+    <div class="library-screen">
+      <div class="library-header">
+        <h1 class="library-title">${escapeHtml(meta.title)}</h1>
+      </div>
+      <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px 24px; margin-bottom: 24px;">
+        <div style="font-family: var(--ui-font); font-size: 16px; font-weight: 500; margin-bottom: 8px;">PDF not on this device</div>
+        <div style="font-size: 14px; color: var(--text-muted); line-height: 1.5; margin-bottom: 16px;">
+          This paper's notes are synced to this device, but the PDF itself is on another device.
+          Upload the same PDF here to read alongside your notes, or just review your notes below.
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button class="btn primary" id="uploadMissingPdf">Upload PDF</button>
+          <button class="btn ghost" id="goToLibrary">Back to library</button>
+          <button class="btn ghost" id="removeNotesOnly" style="margin-left: auto; color: var(--text-muted);">Remove from library</button>
+        </div>
+      </div>
+      ${noteEntries.length ? `
+        <div style="font-family: var(--ui-font); font-size: 14px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 12px;">Your notes</div>
+        <div class="notes-list">
+          ${noteEntries.map(([sectionIdx, note]) => `
+            <div class="note-item" style="cursor: default;">
+              <div class="note-section-name">Section ${parseInt(sectionIdx) + 1}</div>
+              <div class="note-text">${escapeHtml(note)}</div>
+            </div>
+          `).join('')}
+        </div>
+      ` : `
+        <div class="library-empty">No notes saved yet for this paper.</div>
+      `}
+    </div>
+  `;
+
+  document.getElementById('uploadMissingPdf').addEventListener('click', () => {
+    document.getElementById('fileInput').click();
+  });
+  document.getElementById('goToLibrary').addEventListener('click', showLibraryScreen);
+  document.getElementById('removeNotesOnly').addEventListener('click', async () => {
+    if (!confirm(`Remove "${meta.title.slice(0, 60)}" from your library? Notes will be deleted too.`)) return;
+    await libraryDeletePaper(meta.id);
+    try { localStorage.removeItem('Readibly-paper:' + (meta.fingerprint || simpleHash(meta.title))); } catch (e) {}
+    showSaveToast('Removed');
+    await showLibraryScreen();
+  });
+}
+
+function showLoading(msg) {
+  document.getElementById('main').innerHTML = `
+    <div class="loading">
+      <div class="loading-spinner"></div>
+      <div class="loading-text">${escapeHtml(msg)}</div>
+    </div>`;
+}
+
+function showError(msg) {
+  document.getElementById('main').innerHTML = `
+    <div class="upload-screen">
+      <h1 class="upload-title">Couldn't read that</h1>
+      <p class="upload-sub">${escapeHtml(msg)}</p>
+      <button class="btn primary" onclick="location.reload()">Start over</button>
+    </div>`;
+}
+
+// ============================================================
+// LIBRARY SCREEN
+// ============================================================
+let _librarySearchTerm = '';
+
+async function showLibraryScreen() {
+  if (State.speaking) stopSpeaking();
+  const main = document.getElementById('main');
+  main.innerHTML = `
+    <div class="library-screen">
+      <div class="library-header">
+        <h1 class="library-title">Your library</h1>
+        <input type="text" class="library-search" id="librarySearch" placeholder="Search papers and notes…" value="${escapeHtml(_librarySearchTerm)}">
+      </div>
+      <div class="library-dropzone" id="libraryDropzone">
+        <div class="library-dropzone-text">+ Add a paper</div>
+        <div class="library-dropzone-sub">Drop a PDF here or click to upload</div>
+      </div>
+      <div class="library-grid" id="libraryGrid"></div>
+    </div>
+  `;
+
+  const dz = document.getElementById('libraryDropzone');
+  dz.addEventListener('click', () => document.getElementById('fileInput').click());
+  ['dragover', 'dragenter'].forEach(ev => {
+    dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('drag'); });
+  });
+  ['dragleave', 'dragend', 'drop'].forEach(ev => {
+    dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('drag'); });
+  });
+  dz.addEventListener('drop', e => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (file && file.type === 'application/pdf') handleFile(file);
+  });
+
+  const search = document.getElementById('librarySearch');
+  search.addEventListener('input', () => { _librarySearchTerm = search.value; renderLibraryGrid(); });
+
+  await renderLibraryGrid();
+}
+
+async function renderLibraryGrid() {
+  const grid = document.getElementById('libraryGrid');
+  if (!grid) return;
+  const papers = await libraryListPapers();
+  papers.sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0));
+
+  // Find which papers actually have PDFs on this device
+  const hasPdf = new Map();
+  for (const p of papers) {
+    const buffer = await libraryGetPDF(p.id);
+    hasPdf.set(p.id, !!buffer);
+  }
+
+  // Pull notes for each paper from localStorage to show preview + count
+  const enriched = papers.map(p => {
+    const stored = safeStorageGet('Readibly-paper:' + (p.fingerprint || simpleHash(p.title)));
+    const notes = stored?.recall || {};
+    const noteCount = Object.keys(notes).length;
+    const firstNote = Object.values(notes).find(n => n && n.trim());
+    return { ...p, noteCount, firstNote: firstNote || null, hasPdf: hasPdf.get(p.id) };
+  });
+
+  const term = _librarySearchTerm.toLowerCase().trim();
+  const filtered = !term ? enriched : enriched.filter(p =>
+    p.title.toLowerCase().includes(term) ||
+    (p.firstNote && p.firstNote.toLowerCase().includes(term))
+  );
+
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="library-empty">${
+      papers.length ? 'No papers match your search.' : 'No papers yet — add one above to get started.'
+    }</div>`;
+    return;
+  }
+
+  grid.innerHTML = '';
+  filtered.forEach(p => {
+    const pct = p.sectionCount ? Math.round((p.noteCount / p.sectionCount) * 100) : 0;
+    const card = document.createElement('div');
+    card.className = 'paper-card' + (p.hasPdf ? '' : ' notes-only');
+    card.innerHTML = `
+      <button class="paper-card-delete" title="Remove from library">×</button>
+      <div class="paper-card-title">${escapeHtml(p.title)}</div>
+      <div class="paper-card-meta">
+        <span>${p.noteCount}/${p.sectionCount} notes</span>
+        <span class="dot"></span>
+        <span>${formatRelativeTime(p.lastOpened)}</span>
+        ${!p.hasPdf ? '<span class="dot"></span><span title="PDF is on another device">notes only</span>' : ''}
+      </div>
+      ${p.firstNote ? `<div class="paper-card-note-preview">${escapeHtml(p.firstNote)}</div>` : ''}
+      <div class="paper-card-progress"><div style="width: ${pct}%"></div></div>
+    `;
+    card.addEventListener('click', (e) => {
+      if (e.target.classList.contains('paper-card-delete')) return;
+      reopenPaperFromLibrary(p.id);
+    });
+    card.querySelector('.paper-card-delete').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (!confirm(`Remove "${p.title.slice(0, 60)}" from your library? Notes will also be deleted.`)) return;
+      await libraryDeletePaper(p.id);
+      try { localStorage.removeItem('Readibly-paper:' + (p.fingerprint || simpleHash(p.title))); } catch (e) {}
+      renderLibraryGrid();
+    });
+    grid.appendChild(card);
+  });
+}
+
+function formatRelativeTime(ts) {
+  if (!ts) return 'never';
+  const diff = Date.now() - ts;
+  const sec = Math.floor(diff / 1000);
+  if (sec < 60) return 'just now';
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `${min}m ago`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr}h ago`;
+  const day = Math.floor(hr / 24);
+  if (day < 7) return `${day}d ago`;
+  if (day < 30) return `${Math.floor(day / 7)}w ago`;
+  if (day < 365) return `${Math.floor(day / 30)}mo ago`;
+  return `${Math.floor(day / 365)}y ago`;
+}
+
+// ============================================================
+// STARTUP — auto-resume the most recently opened paper
+// ============================================================
+// Merge duplicate library entries that point to the same paper. Two entries
+// are considered the same paper if they share a fingerprint, OR if one has a
+// fingerprint that matches the other's id (since old uploads used the
+// fingerprint as the id directly). The entry with a PDF wins; if both or
+// neither have a PDF, the more recently opened one wins.
+async function deduplicateLibrary() {
+  const papers = await libraryListPapers();
+  if (papers.length < 2) return;
+
+  // Group by fingerprint where present, otherwise by title
+  const groups = new Map();
+  for (const p of papers) {
+    const key = p.fingerprint || p.title;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(p);
+  }
+
+  for (const [, group] of groups) {
+    if (group.length < 2) continue;
+
+    // Find which entries actually have PDFs locally
+    const withPdfFlags = await Promise.all(
+      group.map(async p => ({ p, hasPdf: !!(await libraryGetPDF(p.id)) }))
+    );
+    // Prefer entries with a PDF; among ties, prefer the most recently opened
+    withPdfFlags.sort((a, b) => {
+      if (a.hasPdf !== b.hasPdf) return a.hasPdf ? -1 : 1;
+      return (b.p.lastOpened || 0) - (a.p.lastOpened || 0);
+    });
+    const keeper = withPdfFlags[0].p;
+    // Delete the losers (their PDFs too, in case any had one)
+    for (let i = 1; i < withPdfFlags.length; i++) {
+      await libraryDeletePaper(withPdfFlags[i].p.id);
+    }
+  }
+}
+
+(async function startupResume() {
+  try {
+    // Clean up any duplicate entries from before the dedup logic was added
+    await deduplicateLibrary();
+
+    const papers = await libraryListPapers();
+    if (!papers.length) return;
+
+    papers.sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0));
+    for (const p of papers) {
+      const buffer = await libraryGetPDF(p.id);
+      if (buffer) {
+        await reopenPaperFromLibrary(p.id);
+        return;
+      }
+    }
+    await showLibraryScreen();
+  } catch (e) { console.warn('Startup resume failed:', e); }
+})();
+
+// ============================================================
+// PANEL TABS
+// ============================================================
+document.querySelectorAll('.panel-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.panel-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    const target = tab.dataset.tab;
+    document.getElementById('settingsView').classList.toggle('hidden', target !== 'settings');
+    document.getElementById('notesView').classList.toggle('hidden', target !== 'notes');
+    if (target === 'notes') renderNotes();
+  });
+});
+document.getElementById('exportNotes').addEventListener('click', exportNotesAsMarkdown);
+document.getElementById('copyNotes').addEventListener('click', copyNotesToClipboard);
+
+// ============================================================
+// KEYBOARD SHORTCUTS
+// ============================================================
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+  if (!State.paper) return;
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  else if (e.key === 'j' || e.key === 'ArrowDown') { e.preventDefault(); nextParagraph(); }
+  else if (e.key === 'k' || e.key === 'ArrowUp') { e.preventDefault(); prevParagraph(); }
+  else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); promptRecall(State.currentSection); }
+  else if (e.key === 'Escape') stopSpeaking();
+});
+
+document.getElementById('btnLibrary').addEventListener('click', showLibraryScreen);
+</script>
+</body>
+</html>
