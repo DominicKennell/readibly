@@ -78,6 +78,46 @@ body { font-family: var(--body-font); background: var(--bg); color: var(--text);
 .paper-title { font-family: var(--ui-font); font-size: clamp(24px, 3vw, 34px); font-weight: 500; line-height: 1.2; letter-spacing: -0.02em; margin-bottom: 8px; font-variation-settings: "opsz" 60; }
 .paper-meta { font-size: 14px; color: var(--text-muted); margin-bottom: 40px; padding-bottom: 24px; border-bottom: 1px solid var(--border); font-style: italic; }
 .section { margin-bottom: 40px; scroll-margin-top: 20px; }
+
+/* ====== SIDEBAR SECTIONS (Box callouts, Glossary, References, etc.) ====== */
+.section.sidebar { margin-bottom: 16px; }
+.section.sidebar.collapsed .sidebar-body { display: none; }
+.sidebar-toggle {
+  width: 100%; display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; cursor: pointer; font-family: var(--ui-font);
+  font-size: 14px; color: var(--text); text-align: left; transition: background 0.15s;
+}
+.sidebar-toggle:hover { background: var(--surface-hover); }
+.sidebar-tag {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+  background: var(--text-dim); color: var(--bg);
+  padding: 3px 7px; border-radius: 3px; flex-shrink: 0;
+}
+.sidebar-heading { flex: 1; font-weight: 500; color: var(--text-muted); }
+.sidebar-chevron {
+  color: var(--text-dim); font-size: 18px; transition: transform 0.2s;
+  transform: rotate(0deg);
+}
+.section.sidebar:not(.collapsed) .sidebar-chevron { transform: rotate(90deg); }
+.sidebar-body {
+  margin-top: 12px; padding: 0 16px 4px 16px;
+  border-left: 2px solid var(--border);
+  margin-left: 4px;
+  color: var(--text-muted);
+}
+.sidebar-body p { margin-bottom: 0.8em; }
+
+/* TOC sidebar items for sidebar sections */
+.section-item.sidebar-item { color: var(--text-dim); font-size: 13px; }
+.section-item.sidebar-item.active { color: var(--text); }
+.section-kind-tag {
+  font-size: 9px; font-weight: 700; letter-spacing: 0.08em;
+  background: var(--bg); color: var(--text-dim);
+  border: 1px solid var(--border);
+  padding: 1px 5px; border-radius: 3px; flex-shrink: 0;
+  margin-right: 4px;
+}
 .section-heading { font-family: var(--ui-font); font-size: 22px; font-weight: 500; letter-spacing: -0.01em; margin-bottom: 16px; color: var(--text); font-variation-settings: "opsz" 30; display: flex; align-items: baseline; gap: 10px; }
 .section-heading .num { color: var(--text-dim); font-variant-numeric: tabular-nums; font-size: 17px; }
 .paragraph { font-size: var(--body-size); line-height: var(--body-line); letter-spacing: var(--body-letter); font-weight: var(--body-weight); margin-bottom: 18px; color: var(--text); max-width: var(--body-width); transition: opacity 0.2s ease; }
@@ -388,7 +428,7 @@ function splitRowIntoColumns(row, pageWidth) {
     const gap = cur.x - prevRight;
 
     // Big gap = new column / sidebar / separate text block
-    if (gap > pageWidth * 0.035) {
+    if (gap > pageWidth * 0.018) {
       chunks.push(current);
       current = [cur];
     } else {
@@ -545,6 +585,101 @@ function removeFrontMatterSidebar(pageLines, pageWidth, pageNum) {
   return pageLines.filter(l => !toRemove.has(l));
 }
 
+
+// Separate marginal side blocks (left or right callouts, highlights, author
+// affiliations, glossary snippets) from the main reading stream. The key idea
+// is to infer the horizontal span of real body columns from long body lines,
+// then peel off narrow text that sits clearly outside that span. This avoids
+// interleaving side furniture with the article text while keeping it available
+// as collapsed sidebar sections.
+function separateSideBlocks(pageLines, pageWidth, pageNum) {
+  if (!pageLines.length) return { main: pageLines, side: [] };
+
+  // Stronger layout pass:
+  // Many journal PDFs (including Trends/Cell Press) use one main article column
+  // plus a narrow facts/affiliations/glossary rail on the right. The previous
+  // parser sometimes let that rail leak into the main flow because it only
+  // removed text outside a broad body envelope. Here we first decide whether
+  // the page has a *true* second article column. If it does not, anything in
+  // the narrow outer rail is treated as side content, even if its text looks
+  // like a normal paragraph.
+
+  const nonFurniture = pageLines.filter(l => !isReviewOrFurnitureLine(l.text));
+  const longish = nonFurniture.filter(l => l.text.length > 28 && l.width > pageWidth * 0.16);
+  if (longish.length < 3) return { main: pageLines.map(l => ({ ...l, kind: 'main' })), side: [] };
+
+  // Detect genuine two-column article layout. A real right article column has
+  // many reasonably wide lines whose right edge approaches the page's right
+  // text margin. A sidebar rail is much narrower and usually has width < 25%
+  // of the page.
+  const rightArticleLines = longish.filter(l =>
+    l.xMin > pageWidth * 0.42 &&
+    l.width > pageWidth * 0.28 &&
+    l.xMax > pageWidth * 0.78
+  );
+  const trueTwoColumn = rightArticleLines.length >= Math.max(4, longish.length * 0.22);
+
+  const mainCandidates = longish.filter(l => {
+    if (trueTwoColumn) return l.width > pageWidth * 0.24;
+    // In one-column-plus-sidebar layouts, main article lines are the wide lines
+    // that begin in the left/central reading area. Narrow right rail lines are
+    // intentionally excluded even if they contain many words.
+    return l.xMin < pageWidth * 0.38 && l.width > pageWidth * 0.30;
+  });
+
+  if (mainCandidates.length < 3) return { main: pageLines.map(l => ({ ...l, kind: 'main' })), side: [] };
+
+  const sorted = (arr) => [...arr].sort((a, b) => a - b);
+  const quantile = (arr, q) => {
+    const a = sorted(arr);
+    return a[Math.max(0, Math.min(a.length - 1, Math.floor((a.length - 1) * q)))];
+  };
+
+  const bodyLeft = quantile(mainCandidates.map(l => l.xMin), 0.10);
+  const bodyRight = quantile(mainCandidates.map(l => l.xMax), trueTwoColumn ? 0.92 : 0.88);
+  const margin = Math.max(6, pageWidth * 0.012);
+
+  const side = [];
+  const main = [];
+
+  for (const l of pageLines) {
+    const furniture = isReviewOrFurnitureLine(l.text);
+
+    // Far outside the body envelope = side rail.
+    const clearlyLeft = l.xMax < bodyLeft - margin;
+    const clearlyRight = !trueTwoColumn && l.xMin > bodyRight + margin;
+
+    // Also catch right rail lines that slightly overlap the inferred boundary
+    // because PDF text items sometimes report generous widths. This is the key
+    // fix for Cell Press/TICS pages: main text ends around x=416, the rail
+    // starts around x=426, and its lines are narrow.
+    const narrowRightRail = !trueTwoColumn &&
+      l.xMin > pageWidth * 0.66 &&
+      l.width < pageWidth * 0.28;
+
+    // Left metadata/affiliation rails on first pages.
+    const narrowLeftRail = l.xMax < pageWidth * 0.34 &&
+      l.xMin < bodyLeft - margin &&
+      l.width < pageWidth * 0.28;
+
+    if (furniture || clearlyLeft || clearlyRight || narrowRightRail || narrowLeftRail) {
+      const sideName = (clearlyLeft || narrowLeftRail) ? 'left' : (clearlyRight || narrowRightRail) ? 'right' : 'meta';
+      side.push({ ...l, kind: 'sidebar', side: sideName });
+    } else {
+      main.push({ ...l, kind: 'main' });
+    }
+  }
+
+  if (side.length < 2) return { main: pageLines.map(l => ({ ...l, kind: 'main' })), side: [] };
+
+  // Keep the article in reading order. Keep side rails grouped separately so
+  // they become collapsed side-block sections instead of interleaving with the
+  // surrounding article paragraphs.
+  side.sort((a, b) => (a.side || '').localeCompare(b.side || '') || b.y - a.y || a.xMin - b.xMin);
+  main.sort((a, b) => b.y - a.y || a.xMin - b.xMin);
+  return { main, side };
+}
+
 // Detect and remove headers/footers that repeat across many pages
 // (running titles, page-number patterns, journal names at top of each page).
 function removeRepeatedPageFurniture(lines) {
@@ -602,7 +737,7 @@ async function parsePDFFromBuffer(buffer) {
         const text = joinPdfTextItems(chunk);
         if (!text || text.length < 4) continue;
         if (/^\d+$/.test(text)) continue;
-        if (isReviewOrFurnitureLine(text)) continue;
+        // Keep furniture lines for now; the layout separator below routes them into side blocks.
         const xMin = Math.min(...chunk.map(i => i.x));
         const xMax = Math.max(...chunk.map(i => i.x + (i.width || 0)));
         const avgHeight = chunk.reduce((sum, i) => sum + i.height, 0) / chunk.length;
@@ -610,9 +745,12 @@ async function parsePDFFromBuffer(buffer) {
       }
     }
 
-    pageLines = keepMainReadingColumn(pageLines, pageWidth);
-    pageLines = removeFrontMatterSidebar(pageLines, pageWidth, p);
-    lines.push(...pageLines);
+    const separated = separateSideBlocks(pageLines, pageWidth, p);
+    const mainLines = keepMainReadingColumn(separated.main, pageWidth)
+      .map(l => ({ ...l, kind: 'main' }));
+    const sideLines = separated.side.map(l => ({ ...l, kind: 'sidebar', syntheticHeading: `Side blocks — page ${p}` }));
+
+    lines.push(...mainLines, ...sideLines);
   }
 
   return { lines: removeRepeatedPageFurniture(lines), fingerprint };
@@ -687,9 +825,24 @@ function detectStructure(lines) {
   if (title === 'Untitled paper' && lines[0]) title = lines[0].text.slice(0, 200);
 
   const sections = [];
-  let current = { id: 's0', num: '', heading: 'Opening', paragraphs: [], core: false, raw: [] };
+  let current = { id: 's0', num: '', heading: 'Opening', paragraphs: [], core: false, kind: 'main', raw: [] };
 
   for (const line of lines) {
+    // Lines that the PDF parser identified as marginal content are kept, but
+    // routed into collapsed sidebar sections instead of the main article flow.
+    if (line.kind === 'sidebar') {
+      const heading = line.syntheticHeading || `Side blocks — page ${line.page || ''}`.trim();
+      if (current.kind !== 'sidebar' || current.heading !== heading) {
+        if (current.raw.length) {
+          current.paragraphs = rawToParagraphs(current.raw);
+          if (current.paragraphs.length) sections.push(current);
+        }
+        current = { id: 's' + sections.length, num: '', heading, paragraphs: [], raw: [], core: false, kind: 'sidebar' };
+      }
+      current.raw.push(line.text);
+      continue;
+    }
+
     const h = isHeading(line, medianHeight);
     if (h) {
       if (current.raw.length) {
@@ -698,7 +851,8 @@ function detectStructure(lines) {
       }
       const lower = h.heading.toLowerCase().replace(/[.:;]$/, '').trim();
       const isCore = CORE_SECTIONS.has(lower) || [...CORE_SECTIONS].some(k => lower.includes(k));
-      current = { id: 's' + sections.length, num: h.num, heading: h.heading, paragraphs: [], raw: [], core: isCore };
+      const kind = classifySectionKind(h.heading);
+      current = { id: 's' + sections.length, num: h.num, heading: h.heading, paragraphs: [], raw: [], core: isCore, kind };
     } else {
       current.raw.push(line.text);
     }
@@ -708,10 +862,62 @@ function detectStructure(lines) {
     if (current.paragraphs.length) sections.push(current);
   }
 
+  // Trim references and everything after — but keep them as a sidebar section
+  // rather than dropping entirely, so users can still scroll to them
   const refIdx = sections.findIndex(s => /^(references|bibliography|works cited)$/i.test(s.heading.trim()));
-  if (refIdx > 0) sections.splice(refIdx);
+  if (refIdx > 0) {
+    // Mark refs and beyond as sidebar so they collapse but don't disappear
+    for (let i = refIdx; i < sections.length; i++) sections[i].kind = 'sidebar';
+  }
   sections.forEach((s, i) => s.id = 's' + i);
   return { title, sections };
+}
+
+// Classify a section heading as either 'main' (part of the argument) or
+// 'sidebar' (metadata, Box callouts, glossaries, footnotes, etc.). This
+// drives whether the section is collapsed by default and skipped by
+// TTS/nav/recall.
+function classifySectionKind(heading) {
+  const h = heading.trim().toLowerCase().replace(/[.:;]$/, '').trim();
+
+  // Box callouts (Cell Press, Nature, etc.): "Box 1", "Box 2: Title"
+  if (/^box\s*\d+\b/i.test(heading)) return 'sidebar';
+
+  // Common metadata sections in academic papers
+  const sidebarPatterns = [
+    /^highlights?$/,
+    /^glossary$/,
+    /^outstanding questions?$/,
+    /^acknowledg(e?)ments?$/,
+    /^author contributions?$/,
+    /^declarations? of (?:competing )?interests?$/,
+    /^conflicts? of interests?$/,
+    /^funding$/,
+    /^data availability( statement)?$/,
+    /^code availability$/,
+    /^supplementary( materials?| information)?$/,
+    /^supporting information$/,
+    /^references?$/,
+    /^bibliography$/,
+    /^works cited$/,
+    /^resources?$/,                 // Cell Press uses this for footnote-style links
+    /^notes?$/,                     // when standalone, usually footnotes
+    /^endnotes?$/,
+    /^footnotes?$/,
+    /^figure legends?$/,
+    /^table of contents$/,
+    /^abbreviations?$/,
+    /^author information$/,
+    /^orcid( ids?)?$/,
+    /^ethics statement$/,
+    /^correspondence$/,
+    /^reprints? and permissions?$/,
+    /^about the authors?$/,
+    /^received[: ]/, /^accepted[: ]/, /^published[: ]/,    // submission-history strays
+  ];
+  if (sidebarPatterns.some(rx => rx.test(h))) return 'sidebar';
+
+  return 'main';
 }
 
 function isLikelyFootnoteLine(line) {
@@ -787,13 +993,25 @@ function renderPaper(paper) {
   const main = document.getElementById('main');
   let html = `<div class="reader" id="reader">
     <h1 class="paper-title">${escapeHtml(paper.title)}</h1>
-    <div class="paper-meta">Parsed from PDF · ${paper.sections.length} sections detected · Structure may be imperfect — use settings to adjust view</div>`;
+    <div class="paper-meta">Parsed from PDF · ${paper.sections.length} sections detected · side blocks separated from main text</div>`;
 
   paper.sections.forEach((section, si) => {
-    html += `<section class="section${section.core ? ' core' : ''}" data-section="${si}" id="${section.id}">`;
-    html += `<h2 class="section-heading">`;
-    if (section.num) html += `<span class="num">${section.num}</span> `;
-    html += `${escapeHtml(section.heading)}</h2>`;
+    const isSidebar = section.kind === 'sidebar';
+    const sectionClass = 'section' + (section.core ? ' core' : '') + (isSidebar ? ' sidebar collapsed' : '');
+    html += `<section class="${sectionClass}" data-section="${si}" id="${section.id}" data-kind="${section.kind || 'main'}">`;
+    if (isSidebar) {
+      // Sidebar sections get a button-like header users can click to expand
+      html += `<button class="sidebar-toggle" type="button" data-section="${si}" aria-expanded="false">`;
+      html += `<span class="sidebar-tag">${classifySidebarLabel(section.heading)}</span>`;
+      html += `<span class="sidebar-heading">${escapeHtml(section.heading)}</span>`;
+      html += `<span class="sidebar-chevron">›</span>`;
+      html += `</button>`;
+      html += `<div class="sidebar-body">`;
+    } else {
+      html += `<h2 class="section-heading">`;
+      if (section.num) html += `<span class="num">${section.num}</span> `;
+      html += `${escapeHtml(section.heading)}</h2>`;
+    }
     section.paragraphs.forEach((p, pi) => {
       const sentences = splitSentences(p);
       const sentenceHtml = sentences.map((s, i) =>
@@ -801,6 +1019,7 @@ function renderPaper(paper) {
       ).join(' ');
       html += `<p class="paragraph" data-section="${si}" data-para="${pi}">${sentenceHtml}</p>`;
     });
+    if (isSidebar) html += `</div>`;
     html += `</section>`;
   });
   html += `</div>`;
@@ -816,6 +1035,15 @@ function renderPaper(paper) {
     });
   });
 
+  // Click-to-expand for sidebar sections
+  document.querySelectorAll('.sidebar-toggle').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const sec = btn.closest('section.sidebar');
+      const expanded = sec.classList.toggle('collapsed') ? 'false' : 'true';
+      btn.setAttribute('aria-expanded', expanded === 'true' ? 'true' : 'false');
+    });
+  });
+
   applyBionic();
   renderSidebar();
   setupTTSBar();
@@ -823,14 +1051,39 @@ function renderPaper(paper) {
   updateFirstParagraph();
 }
 
+// Short label shown as a coloured tag on collapsed sidebar sections —
+// "BOX", "REFS", "GLOSSARY", etc. Helps users see what they're looking at.
+function classifySidebarLabel(heading) {
+  const h = heading.trim().toLowerCase();
+  if (/^box\s*\d+/i.test(heading)) return 'BOX';
+  if (/^glossary/.test(h)) return 'GLOSSARY';
+  if (/^outstanding questions?/.test(h)) return 'QUESTIONS';
+  if (/^highlights?/.test(h)) return 'HIGHLIGHTS';
+  if (/^references?|bibliography|works cited/.test(h)) return 'REFS';
+  if (/^acknowledg/.test(h)) return 'NOTES';
+  if (/^declaration|conflict|funding|data availability/.test(h)) return 'NOTES';
+  if (/^supplement|supporting/.test(h)) return 'SUPPLEMENT';
+  if (/^resources?$/.test(h)) return 'LINKS';
+  if (/^notes?|footnote|endnote/.test(h)) return 'NOTES';
+  return 'SIDEBAR';
+}
+
 function renderSidebar() {
   const list = document.getElementById('sectionList');
   list.innerHTML = '';
   State.paper.sections.forEach((section, i) => {
     const li = document.createElement('li');
-    li.className = 'section-item' + (section.core ? ' core' : '') + (i === State.currentSection ? ' active' : '') + (State.readSections.has(i) ? ' read' : '');
+    const isSidebar = section.kind === 'sidebar';
+    li.className = 'section-item'
+      + (section.core ? ' core' : '')
+      + (isSidebar ? ' sidebar-item' : '')
+      + (i === State.currentSection ? ' active' : '')
+      + (State.readSections.has(i) ? ' read' : '');
     li.dataset.section = i;
-    li.innerHTML = (section.num ? `<span class="section-num">${section.num}</span>` : '') + escapeHtml(section.heading);
+    const labelTag = isSidebar
+      ? `<span class="section-kind-tag">${classifySidebarLabel(section.heading)}</span>`
+      : (section.num ? `<span class="section-num">${section.num}</span>` : '');
+    li.innerHTML = labelTag + escapeHtml(section.heading);
     li.addEventListener('click', () => jumpToSection(i));
     list.appendChild(li);
   });
@@ -868,6 +1121,13 @@ function bionicize(text) {
 function jumpToSection(i) {
   const section = document.getElementById('s' + i);
   if (section) {
+    // If jumping into a collapsed sidebar section, expand it so the user
+    // can actually read what they navigated to
+    if (section.classList.contains('sidebar') && section.classList.contains('collapsed')) {
+      section.classList.remove('collapsed');
+      const btn = section.querySelector('.sidebar-toggle');
+      if (btn) btn.setAttribute('aria-expanded', 'true');
+    }
     section.scrollIntoView({ behavior: 'smooth', block: 'start' });
     State.currentSection = i;
     renderSidebar();
@@ -950,21 +1210,45 @@ function updateFocus() {
   }
 }
 
+// Returns the list of paragraphs that should be reachable by J/K nav and TTS.
+// Excludes paragraphs inside sidebar sections that are currently collapsed,
+// since those aren't visible and shouldn't be navigation targets.
+function navigablePragraphs() {
+  const all = document.querySelectorAll('.paragraph');
+  const out = [];
+  all.forEach((p, idx) => {
+    const sectionEl = p.closest('section');
+    if (sectionEl && sectionEl.classList.contains('sidebar') && sectionEl.classList.contains('collapsed')) return;
+    out.push({ el: p, originalIdx: idx });
+  });
+  return out;
+}
+
 function nextParagraph() {
   const allParas = document.querySelectorAll('.paragraph');
-  if (State.currentParagraph < allParas.length - 1) {
-    State.currentParagraph++;
+  // Find next paragraph that isn't in a collapsed sidebar
+  for (let i = State.currentParagraph + 1; i < allParas.length; i++) {
+    const p = allParas[i];
+    const sec = p.closest('section');
+    if (sec && sec.classList.contains('sidebar') && sec.classList.contains('collapsed')) continue;
+    State.currentParagraph = i;
     if (State.mode === 'focus') updateFocus();
-    else allParas[State.currentParagraph].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    else p.scrollIntoView({ behavior: 'smooth', block: 'center' });
     checkSectionRead();
+    return;
   }
 }
 
 function prevParagraph() {
-  if (State.currentParagraph > 0) {
-    State.currentParagraph--;
+  const allParas = document.querySelectorAll('.paragraph');
+  for (let i = State.currentParagraph - 1; i >= 0; i--) {
+    const p = allParas[i];
+    const sec = p.closest('section');
+    if (sec && sec.classList.contains('sidebar') && sec.classList.contains('collapsed')) continue;
+    State.currentParagraph = i;
     if (State.mode === 'focus') updateFocus();
-    else document.querySelectorAll('.paragraph')[State.currentParagraph].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    else p.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
   }
 }
 
@@ -977,7 +1261,11 @@ function checkSectionRead() {
   if (sIdx > 0 && sectionParas.length && !State.readSections.has(sIdx - 1)) {
     State.readSections.add(sIdx - 1);
     renderSidebar();
-    if (State.settings.recall) promptRecall(sIdx - 1);
+    // Don't trigger recall for sidebar sections — they're not part of the main flow
+    const prevSection = State.paper && State.paper.sections[sIdx - 1];
+    if (State.settings.recall && prevSection && prevSection.kind !== 'sidebar') {
+      promptRecall(sIdx - 1);
+    }
   }
 }
 
@@ -1036,7 +1324,8 @@ function playCurrent() {
     State.readSections.add(finishedSection);
     State.lastPlayedSection = sent.sectionIdx;
     renderSidebar();
-    if (State.settings.recall) {
+    const finishedSectionObj = State.paper && State.paper.sections[finishedSection];
+    if (State.settings.recall && finishedSectionObj && finishedSectionObj.kind !== 'sidebar') {
       promptRecall(finishedSection);
       return;
     }
@@ -1652,9 +1941,13 @@ async function pullFromFolder() {
         const text = await file.text();
         const data = JSON.parse(text);
         if (!data.id) continue;
-        // Skip orphan entries with no notes
+        const safeId = data.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60);
+        // Skip orphan entries: those with no notes AND no PDF in the folder.
+        // A real paper might have an empty notes set if the user uploaded but
+        // hasn't annotated yet — we still want to pull the PDF for it.
         const incomingNoteCount = Object.keys(data.notes || {}).length;
-        if (incomingNoteCount === 0) continue;
+        const hasPdfInFolder = pdfsInFolder.has(safeId);
+        if (incomingNoteCount === 0 && !hasPdfInFolder) continue;
 
         const local = (data.fingerprint && localByFingerprint.get(data.fingerprint))
           || localById.get(data.id);
@@ -1662,7 +1955,6 @@ async function pullFromFolder() {
         const localNotesKey = 'Readibly-paper:' + (data.fingerprint || simpleHash(data.title));
         const localNotes = safeStorageGet(localNotesKey);
         const localTime = localNotes?.updatedAt || 0;
-        const safeId = data.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60);
 
         // Try to grab the matching PDF from the folder if there is one
         let pdfBuffer = null;
